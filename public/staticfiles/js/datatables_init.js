@@ -13,6 +13,12 @@
  *   <table data-dt-export>              botones copy/csv/pdf/print (el
  *                                       servidor lo pinta solo al personal)
  *   <table data-dt-ajax="/url/">        serverSide contra datatables_response()
+ *   <table data-dt-ajax-params="#form"> con data-dt-ajax: los campos de ese
+ *                                       formulario viajan como parametros
+ *                                       extra en cada peticion; al cambiar o
+ *                                       enviar el formulario se vuelve a la
+ *                                       pagina 1. Es el sitio de los filtros
+ *                                       que SearchBuilder no cubre en servidor
  *   <table data-dt-filters="2,4">       select por columna en vez de
  *                                       SearchBuilder (modo normal)
  *   cualquier hermano con data-dt-fallback   se oculta al inicializar
@@ -144,7 +150,19 @@
     if (ajax) {
       config.serverSide = true;
       config.processing = true;
-      config.ajax = ajax;
+      var paramsForm = null;
+      var selector = table.getAttribute('data-dt-ajax-params');
+      if (selector) {
+        try { paramsForm = document.querySelector(selector); } catch (e) { paramsForm = null; }
+      }
+      config.ajax = paramsForm ? {
+        url: ajax,
+        data: function (d) {
+          new FormData(paramsForm).forEach(function (value, key) {
+            if (value !== '') d[key] = value;
+          });
+        }
+      } : ajax;
       config.columns = headers.map(function (th) {
         return { data: th.getAttribute('data-dt-data'), orderable: !th.hasAttribute('data-dt-no-sort') };
       });
@@ -198,6 +216,20 @@
 
     var api = new window.DataTable(table, config);
     var container = api.table().container();
+
+    if (ajax && table.getAttribute('data-dt-ajax-params')) {
+      var filterForm = document.querySelector(table.getAttribute('data-dt-ajax-params'));
+      if (filterForm) {
+        var redraw = function () { api.draw(); };
+        filterForm.addEventListener('change', redraw);
+        filterForm.addEventListener('submit', function (event) {
+          event.preventDefault();
+          redraw();
+        });
+        // `reset` se dispara ANTES de vaciar los campos.
+        filterForm.addEventListener('reset', function () { setTimeout(redraw, 0); });
+      }
+    }
 
     if (filters.length && !ajax && !compact) buildFilters(api, table, filters);
 

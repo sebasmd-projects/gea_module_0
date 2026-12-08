@@ -53,6 +53,8 @@ orden del propio resumen.
 """
 
 import re
+import uuid
+from django.db.models import Q
 from dataclasses import dataclass, field
 from typing import Optional
 
@@ -316,3 +318,138 @@ def build_history_tree(registrations) -> list:
             )
 
     return result
+
+
+def search_condition(term: str, *, holders: bool = False) -> Q:
+    """
+    Lo que busca el historial, en los dos modos: referencia, codigo, secuencia,
+    codigo publico, hash y titulo del documento; y, solo para el operador, el
+    titular por usuario, nombre y apellido.
+
+    Nunca por correo: va cifrado con Fernet y un `icontains` sobre el devuelve
+    cero siempre (por eso existe `email_hash`).
+
+    El titular se busca con una **subconsulta**, no con un JOIN al M2M: un
+    documento con varios titulares que coincidieran saldria una vez por cada
+    uno, y en el endpoint de DataTables eso rompe el recuento.
+    """
+    condition = (
+        Q(reference__icontains=term)
+        | Q(code_information__icontains=term)
+        | Q(sequence__icontains=term)
+        | Q(random_code__icontains=term)
+        | Q(source_file_hash__icontains=term)
+        | Q(document__document_title__icontains=term)
+    )
+
+    if holders:
+        from apps.project.specific.documents.certificates.models import \
+            DocumentVerificationModel
+
+        held = DocumentVerificationModel.objects.filter(
+            Q(holders__username__icontains=term)
+            | Q(holders__first_name__icontains=term)
+            | Q(holders__last_name__icontains=term)
+        ).values('pk')
+        condition |= Q(document_id__in=held)
+
+    return condition
+
+
+def type_choices():
+    """Los tipos de certificado que ofrece el filtro."""
+    from apps.project.specific.documents.certificates.models import \
+        DocumentCertificateTypeChoices
+
+    return DocumentCertificateTypeChoices.choices
+
+
+def summary_options(user, limit: int = 300):
+    """
+    Los resumenes entre los que puede filtrar esta persona.
+
+    Salen de **lo que ya puede ver**: el operador, todos los que tienen algun
+    miembro o papel; el titular, solo los que contienen un certificado suyo
+    (los mismos que ve en el arbol). Un select con los resumenes ajenos le
+    diria que existen.
+    """
+    from apps.project.specific.documents.certificates.models import (
+        AegisSummaryDocumentModel, AegisSummaryModel)
+
+    from .access import visible_registrations
+    from .models import CodeRegistrationModel
+
+    documents = visible_registrations(
+        CodeRegistrationModel.objects.filter(document__isnull=False), user
+    ).values('document_id')
+
+    return list(
+        AegisSummaryModel.objects.filter(
+            Q(pk__in=AegisSummaryDocumentModel.objects.filter(
+                document_id__in=documents).values('summary_id'))
+            | Q(summary_document_id__in=documents)
+        ).order_by('title')[:limit]
+    )
+
+
+def apply_filters(queryset, params):
+    """
+    Los filtros de la lista, leidos de `request.GET`.
+
+    `type`      tipo de certificado del documento (un valor desconocido se
+                ignora: no es un error, y el queryset ya viene recortado).
+    `document`  `with` | `without`: con o sin documento certificado.
+    `summary`   UUID de un resumen: sus miembros y el papel del propio resumen.
+    `date_from`, `date_to`   fechas ISO, ambas inclusivas.
+
+    Todos son subconsultas o campos propios: ninguno puede repetir filas.
+    """
+    from django.utils.dateparse import parse_date
+
+    from apps.project.specific.documents.certificates.models import (
+        AegisSummaryDocumentModel, AegisSummaryModel,
+        DocumentCertificateTypeChoices)
+
+    kind = params.get('type')
+    if kind in DocumentCertificateTypeChoices.values:
+        queryset = queryset.filter(document__certificate_type=kind)
+
+    presence = params.get('document')
+    if presence == 'with':
+        queryset = queryset.filter(document__isnull=False)
+    elif presence == 'without':
+        queryset = queryset.filter(document__isnull=True)
+
+    raw = (params.get('summary') or '').strip()
+    if raw:
+        try:
+            summary_id = uuid.UUID(raw)
+        except ValueError:
+            summary_id = None
+
+        if summary_id is None:
+            return queryset.none()
+
+        queryset = queryset.filter(
+            Q(document_id__in=AegisSummaryDocumentModel.objects.filter(
+                summary_id=summary_id).values('document_id'))
+            | Q(document_id__in=AegisSummaryModel.objects.filter(
+                pk=summary_id, summary_document__isnull=False
+            ).values('summary_document_id'))
+        )
+
+    def parse(raw):
+        try:
+            return parse_date(raw or '')
+        except ValueError:
+            return None
+
+    start = parse(params.get('date_from'))
+    if start:
+        queryset = queryset.filter(created__date__gte=start)
+
+    end = parse(params.get('date_to'))
+    if end:
+        queryset = queryset.filter(created__date__lte=end)
+
+    return queryset

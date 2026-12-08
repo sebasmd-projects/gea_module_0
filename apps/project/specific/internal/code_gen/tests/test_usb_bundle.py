@@ -482,7 +482,7 @@ class TestTheActionIsWhereTheSummariesAre(ReadySummaryTestCase):
         self.history = reverse('code_gen:code_history')
 
     def page(self) -> str:
-        response = self.client.get(self.history)
+        response = self.client.get(self.history, {'view': 'tree'})
 
         self.assertEqual(response.status_code, 200)
 
@@ -520,7 +520,7 @@ class TestTheActionIsWhereTheSummariesAre(ReadySummaryTestCase):
         anclaje de cada resumen del historial para no enseñarlo seria pagar por
         lo que no se ve.
         """
-        response = self.client.get(self.history, {'view': 'flat'})
+        response = self.client.get(self.history, {'view': 'list'})
 
         self.assertEqual(response.status_code, 200)
         self.assertNotIn('Export to USB', response.content.decode('utf-8'))

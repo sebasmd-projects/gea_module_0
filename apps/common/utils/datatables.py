@@ -45,6 +45,24 @@ En cada fila va ademas `DT_RowId` si se pasa `row_id`.
 
 El queryset lo recorta quien llama (permisos, titular): esta funcion no sabe de
 quien es cada fila, y por eso no lo hace.
+
+Dos ganchos para lo que no cabe en una columna (ambos opcionales):
+
+    search_q(term) -> Q    condicion que se une por OR a la de las columnas.
+                           Para buscar por lo que no se ve en ninguna (otra
+                           tabla, un hash). Que no produzca filas repetidas:
+                           una subconsulta (`pk__in`), no un JOIN a un M2M.
+    prepare(objs)          se llama una vez con la lista de objetos de la pagina,
+                           antes de pintarlos: el sitio para traer en dos
+                           consultas lo que una columna necesitaria una vez por
+                           fila.
+
+    refine(queryset) -> queryset
+                           los filtros propios de la pagina (tipo, rango de
+                           fechas…), que se leen de `request.GET`, donde
+                           `data-dt-ajax-params` los deja. Se aplican DESPUES
+                           de contar `recordsTotal` y antes de buscar: son
+                           «filtrar», no «lo que hay».
 """
 
 from dataclasses import dataclass
@@ -125,10 +143,18 @@ def datatables_response(
     columns: Sequence[Column],
     *,
     row_id: Optional[Callable] = None,
+    search_q: Optional[Callable[[str], Q]] = None,
+    prepare: Optional[Callable[[list], None]] = None,
+    refine: Optional[Callable[[QuerySet], QuerySet]] = None,
 ) -> JsonResponse:
     params = request.GET
 
     total = queryset.count()
+
+    filtered_by_page = False
+    if refine:
+        queryset = refine(queryset)
+        filtered_by_page = True
 
     term = (params.get('search[value]') or '').strip()
     if term:
@@ -136,8 +162,10 @@ def datatables_response(
         for column in columns:
             if column.searchable and column.path:
                 condition |= Q(**{f'{column.path}__icontains': term})
+        if search_q:
+            condition |= search_q(term)
         queryset = queryset.filter(condition)
-    filtered = queryset.count() if term else total
+    filtered = queryset.count() if (term or filtered_by_page) else total
 
     ordering = _order_by(params, columns)
     # Desempate: sin el, dos filas iguales pueden cambiar de pagina entre
@@ -150,8 +178,12 @@ def datatables_response(
         length = MAX_LENGTH if length == -1 else DEFAULT_LENGTH
     length = min(length, MAX_LENGTH)
 
+    page = list(queryset[start:start + length])
+    if prepare:
+        prepare(page)
+
     rows = []
-    for obj in queryset[start:start + length]:
+    for obj in page:
         row = {}
         for column in columns:
             value = (column.render(obj) if column.render

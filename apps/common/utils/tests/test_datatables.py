@@ -25,6 +25,7 @@ Cinco cosas, cada una con el fallo que la justifica:
 """
 
 import json
+from django.db.models import Q
 import re
 from pathlib import Path
 
@@ -534,3 +535,20 @@ class ResponseTests(TestCase):
 
         data = json.loads(response.content)
         self.assertEqual((data['recordsTotal'], data['recordsFiltered']), (1, 1))
+
+    def test_search_q_prepare_and_refine_hooks(self):
+        seen = []
+        request = RequestFactory().get('/x/', {
+            'search[value]': 'nada-de-nada', 'length': '5'})
+        response = datatables_response(
+            request, AssetCategoryModel.objects.all(), self.COLUMNS,
+            search_q=lambda term: Q(es_name__endswith='07'),
+            prepare=lambda page: seen.append(len(page)),
+            refine=lambda qs: qs.filter(es_name__startswith='Categoria 0'))
+
+        data = json.loads(response.content)
+        # `recordsTotal` no cuenta el filtro de la pagina; `recordsFiltered` si,
+        # y la busqueda extra se une por OR a la de las columnas.
+        self.assertEqual(data['recordsTotal'], 30)
+        self.assertEqual(data['recordsFiltered'], 1)
+        self.assertEqual(seen, [1])
