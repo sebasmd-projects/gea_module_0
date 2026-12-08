@@ -166,13 +166,18 @@
         var columns = headers.map(function (th, index) { return index; })
           .filter(function (index) { return plain.indexOf(index) === -1; });
         var common = {
-          className: 'btn btn-outline-secondary',
           exportOptions: { columns: columns },
           title: title(table)
         };
         config.layout.topStart = {
           buttons: {
-            dom: { container: { className: 'dt-buttons btn-group btn-group-sm' } },
+            // `dom.button.className` REEMPLAZA el `btn btn-secondary` de la
+            // integracion con Bootstrap; un `className` por boton se SUMA a el
+            // y deja un boton relleno con el texto del mismo color.
+            dom: {
+              container: { className: 'dt-buttons btn-group btn-group-sm' },
+              button: { className: 'btn btn-outline-secondary' }
+            },
             buttons: [
               Object.assign({ extend: 'copy' }, common),
               Object.assign({ extend: 'csv' }, common),
