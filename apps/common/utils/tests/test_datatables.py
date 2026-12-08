@@ -64,10 +64,18 @@ PLAIN_TABLES = {
         'Tablas de datos de una sola orden (clave/valor), no listados.',
     'dashboard/pages/buyers/modals/delete_offer_modal.html':
         'Resumen clave/valor de la orden que se va a borrar, dentro de un modal.',
+    'dashboard/pages/documents/code_gen/code_history.html':
+        'La vista agrupada: un <tbody> por rama y se pagina por ramas, no por '
+        'filas. DataTables partiria un resumen entre dos paginas. La vista de '
+        'lista (`_history_list.html`) si es DataTables.',
+    'dashboard/pages/documents/code_gen/layout_form.html':
+        'Un formset: cada fila es un formulario de posicion, no un registro.',
+    'dashboard/pages/documents/code_gen/summary_composer.html':
+        'Filas editables que anade y quita summary_composer.js; ordenarlas o '
+        'paginarlas sacaria del DOM campos que se envian con el formulario.',
 }
 
-#: El generador y el historial de codigos los rehace otro encargo.
-SKIPPED_DIRS = ('admin/', 'email/', 'dashboard/pages/documents/code_gen/')
+SKIPPED_DIRS = ('admin/', 'email/')
 
 
 def templates():
@@ -87,8 +95,22 @@ def parent_of(source):
     return match.group(1) if match else None
 
 
+def includers_of(rel):
+    """Las plantillas que hacen `{% include %}` de esta."""
+    pattern = re.compile(r"\{%%\s*include\s+['\"]%s['\"]" % re.escape(rel))
+    for other, source in templates():
+        if pattern.search(source):
+            yield other, source
+
+
 def includes_partial(rel, source):
-    """El parcial, en esta plantilla o en alguna de las que extiende."""
+    """
+    El parcial, en esta plantilla, en alguna de las que extiende o en la que la
+    incluye: `_history_list.html` es un trozo de `code_history.html` y los
+    recursos los carga la pagina, no el trozo.
+    """
+    if any(includes_partial(other, src) for other, src in includers_of(rel)):
+        return True
     seen = set()
     while rel and rel not in seen:
         seen.add(rel)

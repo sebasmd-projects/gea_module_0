@@ -122,7 +122,7 @@ class TestTheEndpointShape(HistoryApiTestCase):
 
         rows = {r['reference']: r for r in self.fetch()['data']}
 
-        self.assertIn('Resumen X · AEGIS-1', rows['ANA']['summaries'])
+        self.assertIn('RESUMEN X · AEGIS-1', rows['ANA']['summaries'])
         self.assertEqual(rows['NADIE']['summaries'], '')
         self.assertEqual(rows['SUELTO']['type'], '')
         self.assertEqual(
@@ -420,5 +420,5 @@ class TestThePage(HistoryApiTestCase):
 
         html = self.page(self.ana).content.decode()
 
-        self.assertIn('Resumen mio', html)
-        self.assertNotIn('Resumen ajeno', html)
+        self.assertIn('RESUMEN MIO', html)
+        self.assertNotIn('RESUMEN AJENO', html)

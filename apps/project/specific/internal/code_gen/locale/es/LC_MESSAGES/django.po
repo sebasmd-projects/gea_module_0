@@ -1486,3 +1486,6 @@ msgstr "Cuadrícula"
 msgid "Grid spacing in points"
 msgstr "Separación de la cuadrícula en puntos"
 
+
+msgid "Actions"
+msgstr "Acciones"

@@ -4,6 +4,8 @@
 
 {% block title %}<title>{% trans 'AEGIS summaries' %}</title>{% endblock %}
 
+{% block datatables %}{% if summaries %}{% include 'partials/_datatables_assets.html' %}{% endif %}{% endblock datatables %}
+
 {% block icons %}
   <link href="https://cdn.jsdelivr.net/npm/bootstrap-icons@1.13.1/font/bootstrap-icons.css" rel="stylesheet"
       integrity="sha384-Bk5cbLkZQ5raZ0+H2/+VbfYx3WpvxvQK4zqXZr7sYODuaX7bKXoSOnipQxkaS8sv" crossorigin="anonymous" referrerpolicy="no-referrer">
@@ -34,15 +36,17 @@
           </p>
         {% else %}
           <div class="table-responsive">
-            <table class="table table-striped table-sm align-middle">
+            <table class="table table-striped table-sm align-middle w-100" data-datatable
+                   aria-label="{% trans 'AEGIS summaries' %}"
+                   {% if request.user.is_staff or request.user.is_superuser %}data-dt-export{% endif %}>
               <thead>
                 <tr>
-                  <th>{% trans 'Title' %}</th>
-                  <th>{% trans 'Public code' %}</th>
-                  <th>{% trans 'Status' %}</th>
-                  <th>{% trans 'Members' %}</th>
-                  <th>{% trans 'Master hash' %}</th>
-                  <th></th>
+                  <th scope="col">{% trans 'Title' %}</th>
+                  <th scope="col">{% trans 'Public code' %}</th>
+                  <th scope="col">{% trans 'Status' %}</th>
+                  <th scope="col">{% trans 'Members' %}</th>
+                  <th scope="col">{% trans 'Master hash' %}</th>
+                  <th scope="col" data-dt-no-sort><span class="visually-hidden">{% trans 'Actions' %}</span></th>
                 </tr>
               </thead>
               <tbody>
