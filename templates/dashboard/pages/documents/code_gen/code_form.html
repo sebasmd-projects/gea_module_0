@@ -55,7 +55,7 @@
           data-msg-issuer-logo="{% trans 'This issuer has no logos yet. Upload one or choose another QR logo.' %}"
           data-msg-segment="{% trans 'Select at least one segment to build the code.' %}"
           data-msg-identifier="{% trans 'Choose one platform identifier: the automatic sequence or the random code.' %}"
-          data-msg-identifiers-many="{% trans 'The automatic sequence and the random code do the same job: choose one, or tick &quot;Allow several identifiers&quot;.' %}"
+          data-msg-identifiers-many="{% trans 'The automatic sequence and the random code do the same job: choose one, or tick "Allow several unique identifiers".' %}"
           data-msg-too-long="{% trans 'The visible text is too long for a barcode.' %}"
           data-msg-file="{% trans 'Upload the document you want to certify.' %}"
           data-msg-hash-file="{% trans 'Upload the document to include its hash in the code.' %}"
@@ -145,14 +145,14 @@
       </div>
 
       {% comment %} ======================= 1. Reference ======================= {% endcomment %}
-      <section class="card mb-4 gea-step-narrow" data-step="reference" aria-labelledby="stepTitle-reference">
-        <div class="card-header">
-          <h2 class="h6 mb-0" id="stepTitle-reference" tabindex="-1" data-step-title>
-            <i class="fa-regular fa-file-lines me-2"></i>{% trans 'Reference' %}
-          </h2>
-        </div>
+      <section class="mb-4" data-step="reference" aria-labelledby="stepTitle-reference">
+        <h2 class="h6 mb-3" id="stepTitle-reference" tabindex="-1" data-step-title>
+          <i class="fa-regular fa-file-lines me-2" aria-hidden="true"></i>{% trans 'Reference' %}
+        </h2>
+        <div data-step-errors class="alert alert-danger" role="alert" tabindex="-1" hidden></div>
+
+        <div class="card">
         <div class="card-body">
-          <div data-step-errors class="alert alert-danger" role="alert" tabindex="-1" hidden></div>
 
           <div class="mb-3">
             <label class="form-label" for="{{ form.reference.id_for_label }}">
@@ -188,8 +188,9 @@
             <label class="form-check-label" for="{{ form.certify_document.id_for_label }}">
               <strong>{{ form.certify_document.label }}</strong>
             </label>
-            <div class="form-text">{{ form.certify_document.help_text }}</div>
+            {% if form.certify_document.help_text %}<div class="form-text">{{ form.certify_document.help_text }}</div>{% endif %}
           </div>
+        </div>
         </div>
       </section>
 
@@ -199,14 +200,14 @@
         eso no hay archivo que certificar. Va antes de los codigos porque el
         emisor elegido aqui decide que logo puede llevar el QR.
       {% endcomment %}
-      <section class="card mb-4 gea-step-narrow" id="informationCard" data-step="information" aria-labelledby="stepTitle-information">
-        <div class="card-header">
-          <h2 class="h6 mb-0" id="stepTitle-information" tabindex="-1" data-step-title>
-            <i class="fa-solid fa-circle-info me-2"></i>{% trans 'Information' %}
-          </h2>
-        </div>
+      <section class="mb-4" id="informationCard" data-step="information" aria-labelledby="stepTitle-information">
+        <h2 class="h6 mb-3" id="stepTitle-information" tabindex="-1" data-step-title>
+          <i class="fa-solid fa-circle-info me-2" aria-hidden="true"></i>{% trans 'Information' %}
+        </h2>
+        <div data-step-errors class="alert alert-danger" role="alert" tabindex="-1" hidden></div>
+
+        <div class="card">
         <div class="card-body">
-          <div data-step-errors class="alert alert-danger" role="alert" tabindex="-1" hidden></div>
 
           {% comment %} Tipo de certificado: antes que el documento. {% endcomment %}
           <fieldset class="mb-3">
@@ -244,7 +245,7 @@
               {{ form.document_title.label }}
             </label>
             {{ form.document_title|add_class:"form-control" }}
-            <div class="form-text">{{ form.document_title.help_text }}</div>
+            {% if form.document_title.help_text %}<div class="form-text">{{ form.document_title.help_text }}</div>{% endif %}
             {% for error in form.document_title.errors %}
               <div class="invalid-feedback d-block">{{ error }}</div>
             {% endfor %}
@@ -266,7 +267,7 @@
                 {{ form.expires_at.label }}
               </label>
               {{ form.expires_at }}
-              <div class="form-text">{{ form.expires_at.help_text }}</div>
+              {% if form.expires_at.help_text %}<div class="form-text">{{ form.expires_at.help_text }}</div>{% endif %}
               {% for error in form.expires_at.errors %}
                 <div class="invalid-feedback d-block">{{ error }}</div>
               {% endfor %}
@@ -290,7 +291,7 @@
                 </button>
               {% endif %}
             </div>
-            <div class="form-text">{{ form.external_issuer.help_text }}</div>
+            {% if form.external_issuer.help_text %}<div class="form-text">{{ form.external_issuer.help_text }}</div>{% endif %}
             {% for error in form.external_issuer.errors %}
               <div class="invalid-feedback d-block">{{ error }}</div>
             {% endfor %}
@@ -350,12 +351,13 @@
             {% endfor %}
           </div>
         </div>
+        </div>
       </section>
 
       {% comment %} ======================= 3. Codes ======================= {% endcomment %}
       <section class="mb-4" id="codesStep" data-step="codes" aria-labelledby="stepTitle-codes">
         <h2 class="h6 mb-3" id="stepTitle-codes" tabindex="-1" data-step-title>
-          <i class="fa-solid fa-qrcode me-2"></i>{% trans 'Codes' %}
+          <i class="fa-solid fa-qrcode me-2" aria-hidden="true"></i>{% trans 'Codes' %}
         </h2>
         <div data-step-errors class="alert alert-danger" role="alert" tabindex="-1" hidden></div>
 
@@ -380,9 +382,6 @@
                   <span class="small text-muted" id="identifiersSummary" role="status" aria-live="polite"></span>
                 </div>
                 <div class="card-body">
-                  <p class="small text-muted mb-3">
-                    {% trans 'What makes each code different from the rest. By default the code carries one platform identifier (the sequence or the random code), plus the document hash when you certify.' %}
-                  </p>
 
                   {% for error in form.include_random_code.errors %}
                     <div class="invalid-feedback d-block mb-2">{{ error }}</div>
@@ -413,7 +412,7 @@
                           {{ form.initials.label }}
                         </label>
                         {{ form.initials|add_class:"form-control form-control-sm" }}
-                        <div class="form-text">{{ form.include_initials.help_text }}</div>
+                        {% if form.include_initials.help_text %}<div class="form-text">{{ form.include_initials.help_text }}</div>{% endif %}
                       </div>
                     </div>
                   </div>
@@ -478,7 +477,7 @@
                     <label class="form-check-label" for="{{ form.allow_hash_and_random.id_for_label }}">
                       <strong>{{ form.allow_hash_and_random.label }}</strong>
                     </label>
-                    <div class="form-text">{{ form.allow_hash_and_random.help_text }}</div>
+                    {% if form.allow_hash_and_random.help_text %}<div class="form-text">{{ form.allow_hash_and_random.help_text }}</div>{% endif %}
                   </div>
                 </div>
               </div>
@@ -780,7 +779,7 @@
       {% endcomment %}
       <section class="mb-4" id="positionsStep" data-step="document" aria-labelledby="stepTitle-document">
         <h2 class="h6 mb-3" id="stepTitle-document" tabindex="-1" data-step-title>
-          <i class="fa-solid fa-crop-simple me-2"></i>{% trans 'Document' %}
+          <i class="fa-solid fa-crop-simple me-2" aria-hidden="true"></i>{% trans 'Document' %}
         </h2>
         <div data-step-errors class="alert alert-danger" role="alert" tabindex="-1" hidden></div>
 
@@ -810,14 +809,14 @@
         `code_generator_review.js` leyendo el propio formulario: no hay una
         segunda fuente de verdad que pueda divergir de lo que se envia.
       {% endcomment %}
-      <section class="card mb-4 gea-step-narrow" id="reviewStep" data-step="review" aria-labelledby="stepTitle-review">
-        <div class="card-header">
-          <h2 class="h6 mb-0" id="stepTitle-review" tabindex="-1" data-step-title>
-            <i class="fa-solid fa-clipboard-check me-2"></i>{% trans 'Layout' %}
-          </h2>
-        </div>
+      <section class="mb-4" id="reviewStep" data-step="review" aria-labelledby="stepTitle-review">
+        <h2 class="h6 mb-3" id="stepTitle-review" tabindex="-1" data-step-title>
+          <i class="fa-solid fa-clipboard-check me-2" aria-hidden="true"></i>{% trans 'Layout' %}
+        </h2>
+        <div data-step-errors class="alert alert-danger" role="alert" tabindex="-1" hidden></div>
+
+        <div class="card">
         <div class="card-body">
-          <div data-step-errors class="alert alert-danger" role="alert" tabindex="-1" hidden></div>
 
           <p class="text-muted small">
             {% trans 'Review everything before generating. Each block has a link to the step where you can change it.' %}
@@ -830,7 +829,7 @@
                data-msg-no="{% trans 'No' %}"
                data-msg-reference="{% trans 'Reference' %}"
                data-msg-description="{% trans 'Description' %}"
-               data-msg-certify="{% trans 'Certify this document' %}"
+               data-msg-certify="{% trans 'Certify a document' %}"
                data-msg-information="{% trans 'Information' %}"
                data-msg-type="{% trans 'Certificate type' %}"
                data-msg-file="{% trans 'Document' %}"
@@ -853,6 +852,7 @@
                data-msg-no-placements="{% trans 'No placements: the layout chosen above is used.' %}"
                data-msg-off="{% trans 'Off' %}"
                data-msg-count="{% trans 'characters' %}"></div>
+        </div>
         </div>
       </section>
 

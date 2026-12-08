@@ -204,7 +204,7 @@ class TestTheIdentifierRule(StepsTestCase):
     def test_the_checkbox_is_renamed_for_the_person(self):
         label = str(CodeGeneratorForm().fields['allow_hash_and_random'].label)
 
-        self.assertEqual(label, 'Allow several identifiers')
+        self.assertEqual(label, 'Allow several unique identifiers')
 
 
 # ======================================================================
@@ -954,7 +954,11 @@ class TestTheStepsPageIsTranslated(StepsTestCase):
             'Logo institucional GEA',
             'Iniciales de la referencia',
             'Secuencia automática',
-            'Permitir varios identificadores',
+            'Permitir varios identificadores únicos',
+            'Certificar un documento',
+            # El mensaje del JS: con `&quot;` dentro del `{% trans %}` su
+            # msgid no era el del catalogo y salia en ingles.
+            'marca «Permitir varios identificadores únicos»',
             'Información',                           # plantilla
             'Texto visible',
             'Pasos del formulario',

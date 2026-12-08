@@ -395,6 +395,22 @@
   height: 1px;
 }
 
+/* Los centros de la pagina: mas gruesos y de otro color, centrados sobre su
+   coordenada (el grosor no desplaza la linea). */
+.gea-stamp-preview__gridline--center {
+  background: rgba(220, 53, 69, 0.7);
+}
+
+.gea-stamp-preview__gridline--v.gea-stamp-preview__gridline--center {
+  width: 2px;
+  transform: translateX(-1px);
+}
+
+.gea-stamp-preview__gridline--h.gea-stamp-preview__gridline--center {
+  height: 2px;
+  transform: translateY(1px);
+}
+
 .gea-stamp-preview__gridtag {
   position: absolute;
   padding: 0 0.2rem;
@@ -429,11 +445,32 @@
 }
 
 /* Tarjetas colapsables de las posiciones. */
+.gea-placement {
+  min-width: 0;
+}
+
+/* El cuerpo plegable. No lleva `d-flex`: esa clase de Bootstrap es
+   `display: flex !important` y le ganaba al atributo `hidden`, asi que la
+   tarjeta no se plegaba nunca. */
+.gea-placement__body {
+  display: flex;
+  flex-direction: column;
+  gap: 0.5rem;
+}
+
+.gea-placement__body[hidden] {
+  display: none;
+}
+
+/* `min-width: 0` deja que el resumen se encoja: con su texto sin saltos de
+   linea, su ancho minimo era el del texto entero y empujaba la papelera
+   fuera de la tarjeta. */
 .gea-placement__summary {
   display: flex;
   align-items: center;
   gap: 0.5rem;
-  width: 100%;
+  flex: 1 1 auto;
+  min-width: 0;
   padding: 0;
   border: 0;
   background: transparent;

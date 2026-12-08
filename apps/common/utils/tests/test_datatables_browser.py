@@ -14,7 +14,9 @@ del proyecto: sin las tres variables siguientes todo se salta, y lo dice.
     DT_CDN_CACHE       carpeta con los ficheros del CDN: dt3.js, dt3.css,
                        pdfmake.js, vfs.js, jq.js (solo para las paginas que traen
                        el suyo), bootstrap.css, bootstrap.js,
-                       feather.js. Han de ser los MISMOS bytes de las URL del
+                       feather.js, y para el generador pdfjs.js y
+                       pdfjs-worker.js (pdfjs-dist 3.11.174; sin ellos esas
+                       pruebas se saltan). Han de ser los MISMOS bytes de las URL del
                        parcial: el navegador comprueba el `integrity` contra
                        ellos, asi que una copia distinta falla la prueba.
     DT_SHOTS           (opcional) carpeta donde dejar una captura por pagina

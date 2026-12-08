@@ -26,6 +26,7 @@ from django.db import connection
 from django.db.migrations.executor import MigrationExecutor
 from django.test import TestCase, TransactionTestCase, override_settings
 from django.urls import reverse
+from django.utils import translation
 from PIL import Image
 
 from apps.common.utils.normalize import normalize_title
@@ -415,20 +416,43 @@ class TestDates(StepsTestCase):
         self.assertEqual(response.status_code, 200)
         self.assertIn('expires_at', response.context['form'].errors)
 
-    def test_the_form_starts_with_today_and_a_year_later(self):
-        form = CodeGeneratorForm()
-        today = form.fields['issued_at'].initial()
-        expiry = form.fields['expires_at'].initial()
+    def test_the_help_texts_that_were_removed_stay_out(self):
+        """Decision del propietario (2026-12-08): sobraban."""
+        # `override` devuelve el idioma al salir: la peticion en español lo
+        # deja activo en el hilo y la prueba de etiquetas que viene detras
+        # leeria «Fecha de emisión» en vez de «Issue date».
+        with translation.override('es'):
+            html = self.client.get(
+                self.url, HTTP_ACCEPT_LANGUAGE='es').content.decode('utf-8')
 
-        self.assertEqual(expiry, add_one_year(today))
+        for text in (
+            'Un año después de la fecha de emisión',
+            'Si se deja vacío, se usa',
+            'Incrusta los códigos en el PDF',
+            'Se muestra en la página pública como',
+            'Lo que hace distinto a cada código',
+            'Al marcarla se rellenan a partir de la referencia',
+            'Marca esto para usar a la vez la secuencia',
+        ):
+            with self.subTest(text=text):
+                self.assertNotIn(text, html)
 
-    def test_the_date_inputs_render_in_iso_so_the_browser_accepts_them(self):
+    def test_the_form_starts_with_both_dates_empty(self):
+        """Decision del propietario (2026-12-08): nada de hoy y un anio."""
         html = self.client.get(self.url).content.decode('utf-8')
 
-        self.assertRegex(
-            html, r'<input [^>]*type="date"[^>]*id="id_issued_at"[^>]*value="\d{4}-\d{2}-\d{2}"'
-            r'|<input [^>]*id="id_issued_at"[^>]*type="date"[^>]*value="\d{4}-\d{2}-\d{2}"'
-            r'|<input [^>]*value="\d{4}-\d{2}-\d{2}"[^>]*id="id_issued_at"')
+        for name in ('issued_at', 'expires_at'):
+            with self.subTest(field=name):
+                tag = re.search(
+                    r'<input [^>]*name="%s"[^>]*>' % name, html).group(0)
+                self.assertNotIn('value=', tag)
+
+    def test_the_date_inputs_render_in_iso_so_the_browser_accepts_them(self):
+        form = CodeGeneratorForm(initial={
+            'issued_at': date(2026, 1, 2), 'expires_at': date(2027, 1, 2)})
+
+        self.assertIn('value="2026-01-02"', str(form['issued_at']))
+        self.assertIn('value="2027-01-02"', str(form['expires_at']))
 
 
 # ======================================================================
