@@ -647,7 +647,21 @@ Sin build ni SPA. Plantillas Django + Bootstrap 5 por CDN; `templates/raw.html` 
 `templates/dashboard/dashboard_layout_base.html` → página. Las plantillas globales viven en
 `templates/` (no dentro de cada app, salvo `core/index.html`). JS a mano en `public/staticfiles/js/`:
 `stamp_preview.js` y `layout_workspace.js` (editor de disposiciones), `summary_composer.js` (resúmenes),
-`searchable_select.js`, `busy_buttons.js`, `toasts.js`, `simple-datatable.js`.
+`searchable_select.js`, `busy_buttons.js`, `toasts.js`.
+
+**Tablas: DataTables 2** (`datatables_init.js`). Una `<table data-datatable>` se inicializa sola, sin
+tocar JS: la configuración sale de atributos (`data-dt-compact`, `data-dt-export` —lo pinta el servidor
+solo a personal interno—, `data-dt-order="3 desc"`, `data-dt-empty`, `data-dt-filters="2,4"`,
+`data-dt-ajax="<url>"` con `<th data-dt-data>` / `data-dt-no-sort`, y `data-dt-fallback` en lo que se
+oculta al inicializar). Los recursos (jQuery, pdfmake, DataTables 2.3.8 con Buttons, Responsive y
+SearchBuilder, todo con versión exacta e `integrity`) y el diccionario `#dt-i18n` viven en
+`templates/partials/_datatables_assets.html`, que se incluye **una vez** por el bloque `datatables`
+de `raw.html` y solo en páginas con tabla; esas páginas **no cargan su propio jQuery**. Para tablas
+grandes, `apps/common/utils/datatables.py::datatables_response()` es el endpoint JSON del modo
+`data-dt-ajax` (contrato en su docstring). Sin `colspan` en un `tbody`: el «no hay registros» es
+`emptyTable`. Las filas fuera de la página no están en el DOM: los scripts de la página usan
+delegación o el evento `gea:dt-draw`. Pruebas: `utils/tests/test_datatables.py` y, opt-in con
+Node+Playwright, `test_datatables_browser.py`.
 
 ---
 
