@@ -117,7 +117,6 @@
 }
 
 /* Los pasos de texto no necesitan todo el ancho del contenedor. */
-.gea-step-narrow { max-width: 60rem; }
 
 /* Identificadores unicos: el estado lleva texto, el color nunca va solo. */
 .gea-identifier__state { font-weight: 600; }

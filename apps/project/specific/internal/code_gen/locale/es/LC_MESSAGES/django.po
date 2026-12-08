@@ -437,8 +437,8 @@ msgid "Original document (without codes)"
 msgstr "Documento original (sin códigos)"
 
 #: apps/project/specific/internal/code_gen/forms.py:261
-msgid "Certify this document"
-msgstr "Certificar este documento"
+msgid "Certify a document"
+msgstr "Certificar un documento"
 
 #: apps/project/specific/internal/code_gen/forms.py:264
 msgid ""
@@ -1435,14 +1435,14 @@ msgstr "Logo institucional Emisor"
 msgid "Issuer logo"
 msgstr "Logo del emisor"
 
-msgid "Allow several identifiers"
-msgstr "Permitir varios identificadores"
+msgid "Allow several unique identifiers"
+msgstr "Permitir varios identificadores únicos"
 
 msgid "By default the code carries one platform identifier (the automatic sequence or the random code), plus the document hash when certifying. Tick this to use the sequence and the random code together; with the date and the NIT as well, the code gets too long."
 msgstr "Por defecto el código lleva un identificador de la plataforma (la secuencia automática o el código aleatorio) y, al certificar, el hash del documento. Marca esto para usar a la vez la secuencia y el código aleatorio; con la fecha y el NIT además, el código queda demasiado largo."
 
-msgid "The automatic sequence and the random code do the same job: choose one, or tick \"Allow several identifiers\"."
-msgstr "La secuencia automática y el código aleatorio hacen lo mismo: elige uno, o marca «Permitir varios identificadores»."
+msgid "The automatic sequence and the random code do the same job: choose one, or tick \"Allow several unique identifiers\"."
+msgstr "La secuencia automática y el código aleatorio hacen lo mismo: elige uno, o marca «Permitir varios identificadores únicos»."
 
 msgid "Issue date"
 msgstr "Fecha de emisión"

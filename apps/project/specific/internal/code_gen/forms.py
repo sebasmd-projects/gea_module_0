@@ -3,7 +3,6 @@
 from django import forms
 from django.core.exceptions import ValidationError
 from django.forms import inlineformset_factory
-from django.utils import timezone
 from django.utils.translation import gettext_lazy as _
 
 from .constants import (CERTIFIABLE_EXTENSIONS, HASH_B64_DEFAULT_LENGTH,
@@ -11,8 +10,7 @@ from .constants import (CERTIFIABLE_EXTENSIONS, HASH_B64_DEFAULT_LENGTH,
                         MAX_UPLOAD_BYTES, RANDOM_CODE_DEFAULT_LENGTH,
                         RANDOM_CODE_MAX_LENGTH, RANDOM_CODE_MIN_LENGTH)
 from .models import QRLogoModeChoices, StampLayoutModel, StampPlacementModel
-from .services.codes import (add_one_year, default_document_title,
-                             normalize_title)
+from .services.codes import default_document_title, normalize_title
 
 
 QR_CONTENT_VERIFICATION = 'VERIFICATION'
@@ -122,9 +120,6 @@ class CodeGeneratorForm(forms.Form):
     include_initials = forms.BooleanField(
         label=_('Reference initials'),
         required=False,
-        help_text=_(
-            'Filled in from the reference when ticked; you can edit them.'
-        )
     )
 
     initials = forms.CharField(
@@ -189,15 +184,8 @@ class CodeGeneratorForm(forms.Form):
     #: regla. El nombre del campo es el de antes (era «usar el hash y el
     #: aleatorio a la vez»); no es un modelo, asi que no hay migracion.
     allow_hash_and_random = forms.BooleanField(
-        label=_('Allow several identifiers'),
+        label=_('Allow several unique identifiers'),
         required=False,
-        help_text=_(
-            'By default the code carries one platform identifier (the '
-            'automatic sequence or the random code), plus the document hash '
-            'when certifying. Tick this to use the sequence and the random '
-            'code together; with the date and the NIT as well, the code gets '
-            'too long.'
-        )
     )
 
     random_code_length = forms.IntegerField(
@@ -314,12 +302,8 @@ class CodeGeneratorForm(forms.Form):
     )
 
     certify_document = forms.BooleanField(
-        label=_('Certify this document'),
+        label=_('Certify a document'),
         required=False,
-        help_text=_(
-            'Embeds the codes in the PDF, computes its fingerprints and issues '
-            'the distributable digital copy.'
-        )
     )
 
     document_title = forms.CharField(
@@ -332,9 +316,6 @@ class CodeGeneratorForm(forms.Form):
                 'placeholder': _('reference-short-file-name'),
             }
         ),
-        help_text=_(
-            'Optional. If left empty, "reference-short-file-name" is used.'
-        )
     )
 
     certificate_type = forms.ChoiceField(
@@ -353,9 +334,6 @@ class CodeGeneratorForm(forms.Form):
         to_field_name='slug',
         empty_label=_('No external issuer'),
         widget=forms.Select(attrs={'class': 'form-select'}),
-        help_text=_(
-            'Optional. Shown on the public page as "Issued by".'
-        )
     )
 
     #: Para quien se emite. Opcional y puede ser mas de uno: hay certificados
@@ -396,29 +374,24 @@ class CodeGeneratorForm(forms.Form):
     issued_at = forms.DateField(
         label=_('Issue date'),
         required=False,
-        initial=timezone.localdate,
         widget=forms.DateInput(
             format='%Y-%m-%d',
             attrs={'class': 'form-control', 'type': 'date'}
         )
     )
 
-    #: Las dos fechas son opcionales. El formulario empieza con hoy y un anio
-    #: despues, y `code_generator_dates.js` recalcula el vencimiento al cambiar
-    #: la emision mientras nadie lo haya tocado a mano. Vaciar un campo es
-    #: decir «sin fecha», y se respeta: el servidor no rellena nada.
+    #: Las dos fechas son opcionales y el formulario las trae vacias
+    #: (decision del propietario, 2026-12-08). Al poner la emision,
+    #: `code_generator_dates.js` propone el vencimiento un anio despues
+    #: mientras nadie lo haya tocado a mano. Vaciar un campo es decir «sin
+    #: fecha», y se respeta: el servidor no rellena nada.
     expires_at = forms.DateField(
         label=_('Expiry date'),
         required=False,
-        initial=lambda: add_one_year(timezone.localdate()),
         widget=forms.DateInput(
             format='%Y-%m-%d',
             attrs={'class': 'form-control', 'type': 'date'}
         ),
-        help_text=_(
-            'One year after the issue date unless you change it. '
-            'Leave it empty if it does not expire.'
-        )
     )
 
     def __init__(self, *args, **kwargs):
@@ -584,7 +557,8 @@ class CodeGeneratorForm(forms.Form):
                 'include_random_code',
                 _(
                     'The automatic sequence and the random code do the same '
-                    'job: choose one, or tick "Allow several identifiers".'
+                    'job: choose one, or tick "Allow several unique '
+                    'identifiers".'
                 )
             )
 

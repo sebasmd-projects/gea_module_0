@@ -599,6 +599,26 @@
         self.renderPdfPage();
       }
     });
+
+    // El PDF se carga muchas veces con su paso todavia oculto: el contenedor
+    // mide 0 px, el lienzo se pinta al minimo (320 px) y al mostrarse el
+    // navegador lo estira, con el texto ilegible. `resize` de la ventana no
+    // se entera de que un paso se muestra; esto si, y repinta al ancho real.
+    if (window.ResizeObserver) {
+      new window.ResizeObserver(function () {
+        var width = self.page.clientWidth;
+
+        if (!width || Math.abs(width - (self.paintedWidth || 0)) < 2) {
+          return;
+        }
+
+        if (self.pdfDocument) {
+          self.renderPdfPage();
+        } else {
+          self.renderGrid();
+        }
+      }).observe(this.page);
+    }
   };
 
   StampPreview.prototype.scale = function () {
@@ -722,6 +742,7 @@
       var targetWidth = Math.max(
         self.page.clientWidth || self.stage.clientWidth || 320, 320
       );
+      self.paintedWidth = self.page.clientWidth;
       var ratio = window.devicePixelRatio || 1;
       var viewport = page.getViewport({ scale: targetWidth / base.width });
 
@@ -859,6 +880,16 @@
         ytag.style.bottom = (y / pageH) * 100 + '%';
       }
     }
+
+    // Los dos centros de la pagina, resaltados: alinear un codigo al centro
+    // es lo mas comun y la separacion elegida casi nunca cae justo ahi.
+    var centerV = line('gea-stamp-preview__gridline--v gea-stamp-preview__gridline--center');
+    centerV.style.left = '50%';
+    centerV.setAttribute('data-grid-center', 'x');
+
+    var centerH = line('gea-stamp-preview__gridline--h gea-stamp-preview__gridline--center');
+    centerH.style.bottom = '50%';
+    centerH.setAttribute('data-grid-center', 'y');
   };
 
   StampPreview.prototype.applyBoxGeometry = function (box, placement) {

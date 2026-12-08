@@ -23,6 +23,10 @@ const FILES = [
   ['bootstrap.min.css', 'bootstrap.css', 'text/css'],
   ['bootstrap.bundle.min.js', 'bootstrap.js', 'application/javascript'],
   ['feather.min.js', 'feather.js', 'application/javascript'],
+  // pdf.js, para la vista previa del generador. Va antes el worker: la URL
+  // de `pdf.min.js` no contiene `pdf.worker.min.js`, pero al reves si.
+  ['pdf.worker.min.js', 'pdfjs-worker.js', 'application/javascript'],
+  ['pdf.min.js', 'pdfjs.js', 'application/javascript'],
 ];
 
 function measure(selector) {
@@ -93,6 +97,9 @@ function measure(selector) {
       if (args.block && args.block.some((b) => url.includes(b))) return route.abort();
       for (const [needle, file, type] of FILES) {
         if (url.includes(needle)) {
+          // Un fichero que no esta en la cache se aborta, como lo de fuera:
+          // asi una cache sin pdf.js sigue valiendo para las demas pruebas.
+          if (!fs.existsSync(path.join(args.cache, file))) return route.abort();
           return route.fulfill({ status: 200, contentType: type,
             headers: { 'access-control-allow-origin': '*' },
             body: fs.readFileSync(path.join(args.cache, file)) });
@@ -137,8 +144,17 @@ function measure(selector) {
         } else run.downloads[sel] = null;
       }
     }
+    const shot = async (suffix) => {
+      if (!args.shots) return;
+      const name = args.path.replace(/[^a-z0-9]+/gi, '_') + suffix + '_' + vp.join('x') + '.png';
+      await page.screenshot({ path: path.join(args.shots, name), fullPage: true });
+    };
+    // Sin tablas que medir no habria ninguna captura: la de la pagina tal
+    // como carga.
+    if (!args.tables.length) await shot('_before');
     if (args.after) {
       run.after = await page.evaluate('(' + args.after + ')()');
+      await shot('_after');
     }
     result.runs[vp.join('x')] = run;
     result.errors.push(...errors);
