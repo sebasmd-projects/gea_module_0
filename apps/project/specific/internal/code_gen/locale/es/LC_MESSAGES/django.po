@@ -1403,3 +1403,61 @@ msgid ""
 msgstr ""
 "Era la disposición predeterminada. Marca otra como predeterminada, o los "
 "documentos sin disposición usarán las posiciones por defecto."
+
+msgid "Issuer institutional logo"
+msgstr "Logo institucional Emisor"
+
+msgid "Issuer logo"
+msgstr "Logo del emisor"
+
+msgid "Allow several identifiers"
+msgstr "Permitir varios identificadores"
+
+msgid "By default the code carries one platform identifier (the automatic sequence or the random code), plus the document hash when certifying. Tick this to use the sequence and the random code together; with the date and the NIT as well, the code gets too long."
+msgstr "Por defecto el código lleva un identificador de la plataforma (la secuencia automática o el código aleatorio) y, al certificar, el hash del documento. Marca esto para usar a la vez la secuencia y el código aleatorio; con la fecha y el NIT además, el código queda demasiado largo."
+
+msgid "The automatic sequence and the random code do the same job: choose one, or tick \"Allow several identifiers\"."
+msgstr "La secuencia automática y el código aleatorio hacen lo mismo: elige uno, o marca «Permitir varios identificadores»."
+
+msgid "Issue date"
+msgstr "Fecha de emisión"
+
+msgid "Expiry date"
+msgstr "Fecha de vencimiento"
+
+msgid "One year after the issue date unless you change it."
+msgstr "Un año después de la fecha de emisión, salvo que la cambies."
+
+msgid "The expiry date cannot be before the issue date."
+msgstr "La fecha de vencimiento no puede ser anterior a la de emisión."
+
+msgid "The issuer logo needs a generic certified document with an external issuer."
+msgstr "El logo del emisor necesita un documento genérico certificado con un emisor externo."
+
+msgid "This issuer has no logos yet. Upload one or choose another QR logo."
+msgstr "Este emisor aún no tiene logos. Sube uno o elige otro logo para el QR."
+
+msgid "That logo does not belong to the chosen issuer."
+msgstr "Ese logo no es del emisor elegido."
+
+msgid "That logo does not exist."
+msgstr "Ese logo no existe."
+
+msgid "The logo could not be uploaded."
+msgstr "No se pudo subir el logo."
+
+msgid "Logo uploaded."
+msgstr "Logo subido."
+
+msgid "This issuer already had that same logo."
+msgstr "Este emisor ya tenía ese mismo logo."
+
+msgid "Default logo updated."
+msgstr "Logo predeterminado actualizado."
+
+msgid "Grid"
+msgstr "Cuadrícula"
+
+msgid "Grid spacing in points"
+msgstr "Separación de la cuadrícula en puntos"
+

@@ -6,6 +6,10 @@
  * vuelca toda la tabla de usuarios en el HTML); a la derecha, las elegidas.
  * Se anaden y se quitan con un clic.
  *
+ * El buscador va encima de las dos columnas y filtra las dos a la vez: la de
+ * disponibles por el servidor, la de elegidas aqui en el navegador (ya estan
+ * todas en el `<select>`).
+ *
  * La fuente de verdad es el `<select multiple name="holders">` oculto: es lo
  * que viaja en el envio. Al cargar trae ya las opciones elegidas (las que
  * vuelven tras un error del servidor); este script las pinta a la derecha y
@@ -74,10 +78,24 @@
     return li;
   }
 
+  function plain(value) {
+    return String(value || '').normalize('NFKD')
+      .replace(/[\u0300-\u036f]/g, '').toLowerCase();
+  }
+
   function renderSelected() {
     selectedList.textContent = '';
 
+    var needle = plain(searchInput.value.trim());
+    var shown = 0;
+
     Array.prototype.forEach.call(select.options, function (option) {
+      if (needle && plain(option.textContent).indexOf(needle) === -1) {
+        return;
+      }
+
+      shown += 1;
+
       selectedList.appendChild(
         item(option.textContent, msg('remove'), msg('remove'), function () {
           select.removeChild(option);
@@ -88,10 +106,10 @@
       );
     });
 
-    if (!select.options.length) {
+    if (!shown) {
       var empty = document.createElement('li');
       empty.className = 'list-group-item text-muted small px-2 py-1';
-      empty.textContent = msg('none');
+      empty.textContent = select.options.length ? msg('none-match') : msg('none');
       selectedList.appendChild(empty);
     }
 
@@ -194,6 +212,9 @@
   }
 
   searchInput.addEventListener('input', function () {
+    // Las elegidas se filtran al momento; las disponibles, tras una pausa.
+    renderSelected();
+
     window.clearTimeout(timer);
     timer = window.setTimeout(function () { load(true); }, 300);
   });
@@ -233,6 +254,22 @@
       loadedOnce = true;
       load(true);
     }
+  });
+
+  // Un borrador restaurado (`code_generator_draft.js`) devuelve las elegidas.
+  document.addEventListener('gea:holders-set', function (event) {
+    select.textContent = '';
+
+    (event.detail || []).forEach(function (holder) {
+      var option = document.createElement('option');
+      option.value = holder.id;
+      option.textContent = holder.label;
+      option.selected = true;
+      select.appendChild(option);
+    });
+
+    renderSelected();
+    markResults();
   });
 
   renderSelected();

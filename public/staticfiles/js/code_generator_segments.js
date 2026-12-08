@@ -8,9 +8,9 @@
  *   1. Mostrar cada opcion solo cuando su casilla o su boton de radio esta
  *      marcado: `data-shown-when="#id"` (una casilla) y
  *      `data-shown-when-radio="nombre=VALOR"` (un radio). Sin JS se ve todo.
- *   2. El hash del documento y el codigo aleatorio son excluyentes por
- *      defecto, porque hacen lo mismo (volver unico el codigo): marcar uno
- *      desmarca el otro, salvo con "Usar a la vez".
+ *   2. La secuencia y el codigo aleatorio son excluyentes por defecto,
+ *      porque hacen lo mismo (volver unico el codigo): marcar uno desmarca el
+ *      otro, salvo con «Permitir varios identificadores». El hash se suma.
  *   3. Las iniciales se rellenan desde la referencia al marcarlas, y siguen
  *      a la referencia mientras nadie las edite a mano.
  *
@@ -64,36 +64,81 @@
   }
 
   // ------------------------------------------------------------------
-  // 2. Hash y codigo aleatorio, excluyentes
+  // 2. Identificadores unicos
+  //
+  // Los dos de la plataforma —secuencia y aleatorio— son redundantes: marcar
+  // uno desmarca el otro, salvo con «Permitir varios identificadores». El hash
+  // del documento es aparte y se suma a uno de ellos (hash + secuencia, o
+  // hash + aleatorio). Es la misma regla que `CodeGeneratorForm.clean()`.
   // ------------------------------------------------------------------
-  var hash = byId('id_include_document_hash');
+  var sequenceBox = byId('id_include_sequence');
   var random = byId('id_include_random_code');
   var both = byId('id_allow_hash_and_random');
 
   function enforceExclusive(changed) {
-    if (!hash || !random || (both && both.checked)) {
+    if (!sequenceBox || !random || (both && both.checked)) {
       return;
     }
 
-    if (hash.checked && random.checked) {
-      var other = changed === hash ? random : hash;
+    if (sequenceBox.checked && random.checked) {
+      var other = changed === sequenceBox ? random : sequenceBox;
       other.checked = false;
       fire(other);
     }
   }
 
-  if (hash && random) {
-    hash.addEventListener('change', function () { enforceExclusive(hash); });
+  if (sequenceBox && random) {
+    sequenceBox.addEventListener('change', function () { enforceExclusive(sequenceBox); });
     random.addEventListener('change', function () { enforceExclusive(random); });
 
     if (both) {
       both.addEventListener('change', function () {
-        // Quitar el permiso con los dos marcados deja el hash, que es el que
-        // se ve en el documento; el aleatorio es el que sobra.
+        // Quitar el permiso con los dos marcados deja la secuencia, que es el
+        // identificador por defecto; el aleatorio es el que sobra.
         if (!both.checked) {
-          enforceExclusive(hash);
+          enforceExclusive(sequenceBox);
         }
       });
+    }
+  }
+
+  // Cada mecanismo dice si esta activo con palabras, no solo con color.
+  var identifiersCard = byId('identifiersCard');
+  var summaryEl = byId('identifiersSummary');
+
+  function syncIdentifierStates() {
+    if (!identifiersCard) {
+      return;
+    }
+
+    var active = [];
+
+    Array.prototype.forEach.call(
+      identifiersCard.querySelectorAll('[data-identifier]'),
+      function (block) {
+        var box = block.querySelector('input[type="checkbox"]');
+        var badge = block.querySelector('[data-identifier-state]');
+        var visible = !block.classList.contains('d-none');
+        var on = !!(box && box.checked && visible);
+
+        if (badge) {
+          badge.classList.toggle('is-active', on);
+          badge.classList.toggle('is-inactive', !on);
+          badge.textContent = (on ? '✓ ' : '○ ') +
+            (identifiersCard.getAttribute(on ? 'data-msg-active' : 'data-msg-inactive') || '');
+        }
+
+        if (on) {
+          var label = block.querySelector('label.fw-semibold');
+          active.push(label ? label.textContent.trim() : '');
+        }
+      }
+    );
+
+    if (summaryEl) {
+      summaryEl.textContent = active.length
+        ? (identifiersCard.getAttribute('data-msg-summary') || '') + ' ' + active.join(' + ')
+        : (identifiersCard.getAttribute('data-msg-summary-none') || '');
     }
   }
 
@@ -169,10 +214,34 @@
     return false;
   };
 
-  document.addEventListener('change', function () {
+  // Los identificadores y los segmentos solo se ofrecen cuando algo va a usar
+  // el texto compuesto.
+  function syncComposed() {
+    Array.prototype.forEach.call(
+      document.querySelectorAll('[data-needs-composed]'),
+      function (el) {
+        // Con un error del servidor dentro se queda a la vista: un error en
+        // una seccion escondida no lo veria nadie.
+        el.classList.toggle(
+          'd-none',
+          !api.needsComposed() && !el.querySelector('.invalid-feedback')
+        );
+      }
+    );
+  }
+
+  function syncAll() {
     syncVisibility();
+    syncComposed();
+    syncIdentifierStates();
+  }
+
+  document.addEventListener('change', function () {
+    syncAll();
     document.dispatchEvent(new CustomEvent('gea:segments-changed'));
   });
 
-  syncVisibility();
+  document.addEventListener('gea:certify-changed', syncAll);
+
+  syncAll();
 }());

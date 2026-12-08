@@ -61,13 +61,13 @@ class TestTheGeneratorPageRenders(TestCase):
 
     def test_certify_document_moved_to_identification(self):
         """
-        La casilla que decide si se certifica vive ahora en Identificacion,
-        no dentro de la propia tarjeta de certificacion que ella revela.
+        La casilla que decide si se certifica vive en el paso Referencia, no
+        dentro del paso de Informacion que ella revela.
         """
         html = self.client.get(self.url).content.decode('utf-8')
 
-        identification_start = html.index('id="stepTitle-identification"')
-        certification_start = html.index('id="stepTitle-certification"')
+        identification_start = html.index('id="stepTitle-reference"')
+        certification_start = html.index('id="stepTitle-information"')
 
         certify_checkbox_at = html.index('id="id_certify_document"')
 
@@ -82,7 +82,7 @@ class TestTheGeneratorPageRenders(TestCase):
         """
         html = self.client.get(self.url).content.decode('utf-8')
 
-        self.assertIn('id="certificationCard"', html)
+        self.assertIn('id="informationCard"', html)
         self.assertIn('id="documentHashField"', html)
         self.assertIn('id="layoutWorkspace"', html)
 
@@ -167,10 +167,12 @@ class TestTheGeneratorPageRenders(TestCase):
             'class="sticky-top" style="top: calc(3.625rem + 1rem);"'
         )
         preview_at = html.index('id="symbolPreviewCard"')
-        result_header_at = html.index('square-poll-horizontal')
 
         self.assertTrue(sticky_at < preview_at)
-        self.assertTrue(preview_at < result_header_at)
+
+        # La tarjeta «Resultado» ya no existe: el historial se abre en una
+        # pestana nueva desde el borde del formulario.
+        self.assertNotIn('square-poll-horizontal', html)
 
 
 class TestTheLayoutEditorStickyPreview(TestCase):

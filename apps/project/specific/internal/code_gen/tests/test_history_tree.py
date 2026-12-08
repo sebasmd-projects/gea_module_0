@@ -262,7 +262,7 @@ class HistoryPageTestCase(TestCase):
         response = self.client.get(self.url)
 
         self.assertEqual(response.status_code, 200)
-        self.assertContains(response, 'Bonos 1872')
+        self.assertContains(response, 'BONOS 1872')
         self.assertContains(response, 'AEGIS-1')
         self.assertContains(response, 'AEGIS-2')
 
@@ -424,9 +424,9 @@ class FlatViewTestCase(TestCase):
 
         self.assertEqual(
             sorted(row.labels),
-            ['Resumen X · AEGIS-1', 'Resumen Y · AEGIS-4'],
+            ['RESUMEN X · AEGIS-1', 'RESUMEN Y · AEGIS-4'],
         )
-        self.assertContains(response, 'Resumen X · AEGIS-1')
+        self.assertContains(response, 'RESUMEN X · AEGIS-1')
 
     def test_el_papel_del_resumen_se_distingue_en_la_lista(self):
         summary = AegisSummaryModel.objects.create(title='Bonos 1872')
@@ -443,7 +443,7 @@ class FlatViewTestCase(TestCase):
         self.assertTrue(row.is_summary_document)
         # Lleva su resumen, pero sin codigo de miembro: no es miembro de si
         # mismo (invariante 15).
-        self.assertEqual(row.labels, ('Bonos 1872',))
+        self.assertEqual(row.labels, ('BONOS 1872',))
 
     def test_un_codigo_sin_resumen_no_lleva_etiqueta(self):
         orphan = self.a_document('Certificado sin resumen', 'z')
@@ -676,4 +676,4 @@ class StaleContextTestCase(TestCase):
             request,
         )
 
-        self.assertIn('Bonos 1872', html)
+        self.assertIn('BONOS 1872', html)

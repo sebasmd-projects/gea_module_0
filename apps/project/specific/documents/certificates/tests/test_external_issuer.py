@@ -49,7 +49,8 @@ from ..checks import check_external_issuer_keys
 from ..admin import ExternalIssuerAdminForm
 from ..models import (CertificationStatusChoices, DocumentCertificateTypeChoices,
                       DocumentCopyKind, DocumentVerificationModel,
-                      ExternalIssuerKindChoices, ExternalIssuerModel)
+                      ExternalIssuerKindChoices, ExternalIssuerLogoModel,
+                      ExternalIssuerModel)
 from ..verification import MATCH_EXACT, identify_uploaded_document
 
 KEY = 'k' * 48
@@ -1010,8 +1011,11 @@ class TestQrHosts(ExternalTestCase):
 
 class TestIssuerLogo(ExternalTestCase):
 
-    def give_logo(self, issuer):
-        issuer.qr_logo.save('logo.png', ContentFile(a_logo()), save=True)
+    def give_logo(self, issuer, make_default=True):
+        logo, _created = ExternalIssuerLogoModel.add_for_issuer(
+            issuer, ContentFile(a_logo(), name='logo.png'),
+            make_default=make_default)
+        return logo
 
     def test_the_issuer_logo_reaches_the_qr_renderer(self):
         self.give_logo(self.propensiones)
@@ -1042,8 +1046,8 @@ class TestIssuerLogo(ExternalTestCase):
         qr.assert_called_once_with(QR_URL)
 
     def test_a_logo_that_vanished_from_disk_does_not_stop_the_issuing(self):
-        self.give_logo(self.propensiones)
-        self.propensiones.qr_logo.storage.delete(self.propensiones.qr_logo.name)
+        logo = self.give_logo(self.propensiones)
+        logo.image.storage.delete(logo.image.name)
 
         with mock.patch.object(
                 external, 'render_qr_png',
@@ -1054,13 +1058,14 @@ class TestIssuerLogo(ExternalTestCase):
 
     def test_a_huge_logo_is_refused(self):
         issuer = make_issuer('grande', 'Grande')
-        issuer.qr_logo.save(
+        logo = ExternalIssuerLogoModel(issuer=issuer)
+        logo.image.save(
             'logo.png', ContentFile(b'0' * (1024 * 1024 + 1)), save=False)
 
         with self.assertRaises(ValidationError) as caught:
-            issuer.full_clean()
+            logo.full_clean()
 
-        self.assertIn('qr_logo', caught.exception.message_dict)
+        self.assertIn('image', caught.exception.message_dict)
 
     def test_the_issuer_logo_is_really_printed_in_the_certificate(self):
         # Sin mock: el QR con logo del emisor se estampa y el PDF sale bien.
@@ -1292,6 +1297,9 @@ class TestAdmin(ExternalTestCase):
             'issue_limit_per_hour': 60, 'access_limit_per_hour': 300,
             'default_certificate_type': issuer.default_certificate_type,
             'allowed_qr_hosts': '', 'new_key': '',
+            # El formset de logos del emisor (inline del admin).
+            'logos-TOTAL_FORMS': 0, 'logos-INITIAL_FORMS': 0,
+            'logos-MIN_NUM_FORMS': 0, 'logos-MAX_NUM_FORMS': 3,
         }
         data.update(changes)
         return {k: v for k, v in data.items() if v is not None}

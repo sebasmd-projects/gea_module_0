@@ -45,6 +45,7 @@
       Referencia > Informacion > Codigos > Documento > Disposicion (revision).
     {% endcomment %}
     <form method="post" enctype="multipart/form-data" novalidate id="codeGeneratorForm"
+          data-bound="{% if form.is_bound %}1{% else %}0{% endif %}"
           data-error-step="{{ error_step|default:'' }}"
           data-msg-required="{% trans 'This field is required.' %}"
           data-msg-symbol="{% trans 'Select at least one symbol to generate: barcode or QR.' %}"
@@ -71,13 +72,15 @@
         navegador no deja restaurarlo). Se avisa al restaurarlo y se puede
         descartar. Oculto de salida: lo muestra `code_generator_draft.js`.
       {% endcomment %}
-      <div class="alert alert-info d-flex flex-wrap align-items-center justify-content-between gap-2" id="draftNotice" role="status" hidden>
+      <div class="alert alert-info" id="draftNotice" role="status" hidden>
+        <div class="d-flex flex-wrap align-items-center justify-content-between gap-2">
         <span><i class="bi bi-arrow-counterclockwise me-2" aria-hidden="true"></i>{% trans 'The draft was restored.' %}
           <span class="small" id="draftFileNote" hidden>{% trans 'Choose the document again: the browser does not keep files.' %}</span>
         </span>
         <button type="button" class="btn btn-outline-secondary btn-sm" id="draftDiscard">
           <i class="bi bi-trash me-1" aria-hidden="true"></i>{% trans 'Discard draft' %}
         </button>
+        </div>
       </div>
 
       <div class="d-flex flex-wrap align-items-start justify-content-between gap-3 mb-3">
@@ -367,7 +370,11 @@
               seccion cuando ninguno de los tres aplica.
             {% endcomment %}
             <div id="composedSection" data-needs-composed>
-              <div class="card mb-4" id="identifiersCard">
+              <div class="card mb-4" id="identifiersCard"
+                   data-msg-active="{% trans 'Active' %}"
+                   data-msg-inactive="{% trans 'Not used' %}"
+                   data-msg-summary="{% trans 'Active:' %}"
+                   data-msg-summary-none="{% trans 'No identifier selected.' %}">
                 <div class="card-header d-flex flex-wrap justify-content-between align-items-center gap-2">
                   <span><i class="fa-solid fa-fingerprint me-2"></i>{% trans 'Unique identifiers' %}</span>
                   <span class="small text-muted" id="identifiersSummary" role="status" aria-live="polite"></span>
