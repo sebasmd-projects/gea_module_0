@@ -49,9 +49,8 @@ PASSWORD = 'pw-for-tests-123'
 #: Las versiones que se cargan. Cambiar una es cambiar el `integrity`: esta
 #: prueba existe para que no se cambie una sin la otra.
 PINNED = {
-    'dt': 'dt-2.3.8/b-3.2.6/b-html5-3.2.6/b-print-3.2.6/r-3.0.8/sb-1.8.4',
+    'dt': 'dt-3.1.6/b-4.1.4/b-html5-4.1.4/b-print-4.1.4/r-4.1.1/sb-2.1.1',
     'pdfmake': 'pdfmake/0.2.7',
-    'jquery': 'jquery/3.7.1',
 }
 
 #: Tablas que NO son DataTables, con su motivo. Una tabla nueva sin atributo y
@@ -109,7 +108,7 @@ class PartialTests(SimpleTestCase):
 
         tags = re.findall(r'<(?:script|link)\b[^>]*?(?:src|href)="https://[^"]+"[^>]*>',
                           html, re.S)
-        self.assertEqual(len(tags), 5, 'css + jquery + pdfmake + vfs + datatables')
+        self.assertEqual(len(tags), 4, 'css + pdfmake + vfs + datatables')
 
         for tag in tags:
             with self.subTest(tag=tag[:80]):
@@ -119,6 +118,9 @@ class PartialTests(SimpleTestCase):
         for key, fragment in PINNED.items():
             with self.subTest(pinned=key):
                 self.assertIn(fragment, html)
+
+    def test_the_partial_does_not_load_jquery(self):
+        self.assertNotIn('jquery', self.render().lower())
 
     def test_no_unpinned_latest(self):
         """Una URL sin version sigue a la ultima publicacion del paquete."""
@@ -133,7 +135,7 @@ class PartialTests(SimpleTestCase):
         html = self.render()
 
         order = [html.index(marker) for marker in
-                 ('jquery.min.js', 'pdfmake.min.js', 'vfs_fonts.js',
+                 ('pdfmake.min.js', 'vfs_fonts.js',
                   'datatables.min.js', 'datatables_init.js')]
         self.assertEqual(order, sorted(order))
 
@@ -264,11 +266,12 @@ class TemplateSweepTests(SimpleTestCase):
                         rel, PLAIN_TABLES,
                         'una tabla que no es DataTables tiene que decir por qué')
 
-    def test_no_page_loads_its_own_jquery_next_to_the_partial(self):
+    def test_a_page_loads_jquery_at_most_once(self):
+        """Las que lo usan lo cargan ellas; dos copias se pisan."""
         for rel, source in templates():
-            if rel != PARTIAL and includes_partial(rel, source):
-                with self.subTest(template=rel):
-                    self.assertNotRegex(source, r'jquery[^"\']*\.min\.js')
+            with self.subTest(template=rel):
+                self.assertLessEqual(
+                    len(re.findall(r'<script[^>]*jquery[^>]*\.min\.js', source)), 1)
 
     def test_simple_datatables_is_gone(self):
         for rel, source in templates():
@@ -307,7 +310,7 @@ class PagesTests(WorkflowMixin, TestCase):
                 self.assertEqual(html.count('datatables_init.js'), 1)
                 self.assertEqual(html.count('datatables.min.css'), 1)
                 self.assertEqual(html.count('id="dt-i18n"'), 1)
-                self.assertEqual(len(re.findall(r'jquery[^"]*\.min\.js', html)), 1)
+                self.assertLessEqual(len(re.findall(r'jquery[^"]*\.min\.js', html)), 1)
                 for table_id in ids:
                     self.assertIn(f'id="{table_id}"', html)
                 self.assertNotIn('simple-datatables', html)

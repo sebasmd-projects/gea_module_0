@@ -15,8 +15,8 @@ const args = JSON.parse(process.argv[2]);
 const { chromium } = require(path.join(args.playwright, 'node_modules', 'playwright'));
 
 const FILES = [
-  ['datatables.min.js', 'dt.js', 'application/javascript'],
-  ['datatables.min.css', 'dt.css', 'text/css'],
+  ['datatables.min.js', 'dt3.js', 'application/javascript'],
+  ['datatables.min.css', 'dt3.css', 'text/css'],
   ['pdfmake.min.js', 'pdfmake.js', 'application/javascript'],
   ['vfs_fonts.js', 'vfs.js', 'application/javascript'],
   ['jquery.min.js', 'jq.js', 'application/javascript'],
@@ -121,6 +121,20 @@ function measure(selector) {
         await page.screenshot({ path: path.join(args.shots, name) });
         const box = page.locator(sel + ' >> xpath=ancestor-or-self::*[contains(@class,"dt-container")][1]');
         if (await box.count()) await box.first().screenshot({ path: path.join(args.shots, 'el_' + name) });
+      }
+    }
+    if (args.downloads) {
+      run.downloads = {};
+      for (const sel of args.downloads) {
+        const [download] = await Promise.all([
+          page.waitForEvent('download', { timeout: 15000 }).catch(() => null),
+          page.click(sel),
+        ]);
+        if (download) {
+          const file = await download.path();
+          run.downloads[sel] = { name: download.suggestedFilename(), size: fs.statSync(file).size,
+            head: fs.readFileSync(file).slice(0, 8).toString('latin1') };
+        } else run.downloads[sel] = null;
       }
     }
     if (args.after) {

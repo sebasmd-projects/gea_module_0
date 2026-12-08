@@ -45,15 +45,16 @@ def ajax_page(request):
 
 def attributes_page(request):
     body = ''.join(
-        '<tr><td>%s</td><td>%s</td><td data-order="%s">%s</td><td><a href="#">ver</a></td></tr>' % row
+        '<tr><td>%s</td><td>%s</td><td data-order="%s">%s</td><td><a href="#">ver</a></td><td data-search="%s"><b>*</b></td></tr>' % (row + (('rojo' if row[1] == 'x' else 'azul'),))
         for row in (('Beta', 'x', 3, 'tres'), ('Alfa', 'y', 1, 'uno'),
                     ('Gamma', 'x', 2, 'dos'), ('Delta', 'y', 10, 'diez')))
     filled = (
         '<p data-dt-fallback id="legacy-pager">paginacion de antes</p>'
-        '<table id="t" class="table w-100" data-datatable data-dt-filters="1" '
+        '<table id="t" class="table w-100" data-datatable data-dt-filters="1,4" '
         'data-dt-order="2 desc" data-dt-export aria-label="Atributos">'
         '<thead><tr><th scope="col">Nombre</th><th scope="col">Grupo</th>'
-        '<th scope="col">Orden</th><th scope="col" data-dt-no-sort>Abrir</th></tr></thead>'
+        '<th scope="col">Orden</th><th scope="col" data-dt-no-sort>Abrir</th>'
+        '<th scope="col">Color</th></tr></thead>'
         '<tbody>%s</tbody></table>' % body)
     empty = (
         '<table id="e" class="table w-100" data-datatable data-dt-empty="Nada que ver aqui" '

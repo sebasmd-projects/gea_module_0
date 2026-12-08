@@ -400,4 +400,10 @@
 {% include 'dashboard/pages/holders/modals/delete_location_reference_modal.html' %}
 {% endblock modals %}
 
+{% block body_custom_js %}
+<script src="https://ajax.googleapis.com/ajax/libs/jquery/3.7.1/jquery.min.js"
+        integrity="sha384-1H217gwSVyLSIfaLxHbE7dRb3v4mYCKbpQvzx0cegeju1MVsGrX5xXxAvs/HgeFs"
+        crossorigin="anonymous" referrerpolicy="no-referrer"></script>
+{% endblock body_custom_js %}
+
 {% block datatables %}{% include 'partials/_datatables_assets.html' %}{% endblock datatables %}

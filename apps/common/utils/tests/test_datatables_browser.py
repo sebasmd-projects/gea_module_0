@@ -11,8 +11,9 @@ sigue entera y sin errores.
 del proyecto: sin las tres variables siguientes todo se salta, y lo dice.
 
     DT_PLAYWRIGHT_DIR  carpeta con `node_modules/playwright`
-    DT_CDN_CACHE       carpeta con los ficheros del CDN: dt.js, dt.css,
-                       pdfmake.js, vfs.js, jq.js, bootstrap.css, bootstrap.js,
+    DT_CDN_CACHE       carpeta con los ficheros del CDN: dt3.js, dt3.css,
+                       pdfmake.js, vfs.js, jq.js (solo para las paginas que traen
+                       el suyo), bootstrap.css, bootstrap.js,
                        feather.js. Han de ser los MISMOS bytes de las URL del
                        parcial: el navegador comprueba el `integrity` contra
                        ellos, asi que una copia distinta falla la prueba.
@@ -57,7 +58,7 @@ def can_run():
     return bool(
         shutil.which('node') and PLAYWRIGHT and CACHE
         and Path(PLAYWRIGHT, 'node_modules', 'playwright').is_dir()
-        and Path(CACHE, 'dt.js').is_file() and Path(CHROMIUM).is_file())
+        and Path(CACHE, 'dt3.js').is_file() and Path(CHROMIUM).is_file())
 
 
 import unittest  # noqa: E402
@@ -75,7 +76,7 @@ class DataTablesBrowserTests(OfferFixtureMixin, StaticLiveServerTestCase):
         type(self).setUpTestData()
 
     def browse(self, path, tables, *, viewports=(LAPTOP,), block=None,
-               after=None, login=None, scroll=True):
+               after=None, downloads=None, login=None, scroll=True):
         cookie = None
         if login:
             self.client.login(username=login.username, password=PASSWORD)
@@ -86,7 +87,7 @@ class DataTablesBrowserTests(OfferFixtureMixin, StaticLiveServerTestCase):
             'playwright': PLAYWRIGHT, 'chromium': CHROMIUM, 'cache': CACHE,
             'base': self.live_server_url, 'path': path, 'tables': tables,
             'viewports': [list(v) for v in viewports], 'cookie': cookie,
-            'block': block or [], 'after': after, 'scroll': scroll,
+            'block': block or [], 'after': after, 'downloads': downloads, 'scroll': scroll,
             'scenario': path, 'shots': os.environ.get('DT_SHOTS'),
         }
         done = subprocess.run(
@@ -165,10 +166,18 @@ class DataTablesBrowserTests(OfferFixtureMixin, StaticLiveServerTestCase):
         result = self.browse(
             '/dt-test/attributes/', ['#t', '#e'], after="""() => {
                 const select = document.querySelector('.dt-column-filters select');
-                select.value = 'x';
-                select.dispatchEvent(new Event('change'));
-                return Array.from(document.querySelectorAll('#t tbody tr'))
+                const [group, color] = document.querySelectorAll('.dt-column-filters select');
+                group.value = 'x';
+                group.dispatchEvent(new Event('change'));
+                const byGroup = Array.from(document.querySelectorAll('#t tbody tr'))
                   .map((tr) => tr.cells[0].textContent);
+                group.value = '';
+                group.dispatchEvent(new Event('change'));
+                color.value = 'azul';
+                color.dispatchEvent(new Event('change'));
+                const byColor = Array.from(document.querySelectorAll('#t tbody tr'))
+                  .map((tr) => tr.cells[0].textContent);
+                return { byGroup, byColor, jquery: typeof window.jQuery };
             }""")
         self.assertEqual(result['errors'], [])
         run = result['runs']['1366x768']
@@ -179,10 +188,14 @@ class DataTablesBrowserTests(OfferFixtureMixin, StaticLiveServerTestCase):
             [row[:5] for row in table['bodyRowsText']],
             ['Delta', 'Betax', 'Gamma', 'Alfay'])
         # `data-dt-no-sort`: la ultima columna no se ordena.
-        self.assertEqual(table['sortable'], [True, True, True, False])
+        self.assertEqual(table['sortable'], [True, True, True, False, True])
         # `data-dt-filters="1"`: un select con los valores unicos.
-        self.assertEqual(table['filters'], [['', 'x', 'y']])
-        self.assertEqual(run['after'], ['Beta', 'Gamma'])
+        self.assertEqual(table['filters'], [['', 'x', 'y'], ['', 'azul', 'rojo']])
+        self.assertEqual(run['after']['byGroup'], ['Beta', 'Gamma'])
+        # Filtra por `data-search` (el texto visible de esa celda es «*»).
+        self.assertEqual(run['after']['byColor'], ['Delta', 'Alfa'])
+        # Y todo esto sin jQuery en la pagina.
+        self.assertEqual(run['after']['jquery'], 'undefined')
         # `data-dt-export` en modo normal.
         self.assertEqual(len(table['buttons']), 4)
         # Y con filtros por columna, no SearchBuilder.
@@ -236,3 +249,28 @@ class DataTablesBrowserTests(OfferFixtureMixin, StaticLiveServerTestCase):
         self.assertFalse(table['initialised'])
         self.assertTrue(table['visible'])
         self.assertEqual(table['bodyRows'], 40)
+
+    # ----------------------------------------------------------------- botones
+
+    def test_csv_and_pdf_exports_download_without_jquery(self):
+        result = self.browse(
+            '/dt-test/attributes/', ['#t'],
+            downloads=['.buttons-csv', '.buttons-pdf'])
+        self.assertEqual(result['errors'], [])
+
+        downloads = result['runs']['1366x768']['downloads']
+        self.assertTrue(downloads['.buttons-csv']['name'].endswith('.csv'))
+        # La columna de acciones (data-dt-no-sort) no se exporta, pero si Color.
+        self.assertGreater(downloads['.buttons-csv']['size'], 20)
+        self.assertTrue(downloads['.buttons-pdf']['name'].endswith('.pdf'))
+        self.assertTrue(downloads['.buttons-pdf']['head'].startswith('%PDF'))
+
+    def test_responsive_collapses_columns_on_a_phone(self):
+        self.make_offers(3)
+
+        result = self.browse(
+            reverse('buyers:buyer_index'), ['#offers_table'],
+            viewports=(PHONE,), login=self.staff,
+            after="() => document.querySelectorAll('#offers_table td.dtr-control, #offers_table th.dtr-control').length")
+
+        self.assertGreater(result['runs']['390x844']['after'], 0)

@@ -94,7 +94,8 @@
       select.appendChild(all);
       var seen = {};
       api.column(index).nodes().each(function (cell) {
-        var text = cell.textContent.trim();
+        // El valor que DataTables usa para buscar: `data-search` si existe.
+        var text = (cell.getAttribute('data-search') || cell.textContent).trim();
         if (text) seen[text] = true;
       });
       Object.keys(seen).sort().forEach(function (text) {
