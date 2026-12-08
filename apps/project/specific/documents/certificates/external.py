@@ -384,14 +384,18 @@ def _issuer_logo(issuer):
     """
     Los bytes del logo del emisor, o ``None`` para dejar el de gea.
 
-    Un logo que no se puede leer (el fichero se perdio del disco) no impide
-    certificar: se registra y el QR sale con el logo por defecto.
+    Cual es lo decide ``ExternalIssuerModel.qr_logo_file()``: el
+    predeterminado y, sin el, el ultimo subido. Un logo que no se puede leer
+    (el fichero se perdio del disco) no impide certificar: se registra y el QR
+    sale con el logo por defecto.
     """
-    if not issuer.qr_logo:
+    logo = issuer.qr_logo_file()
+
+    if not logo:
         return None
 
     try:
-        with issuer.qr_logo.open('rb') as handle:
+        with logo.open('rb') as handle:
             return handle.read() or None
     except (OSError, ValueError):
         logger.warning(

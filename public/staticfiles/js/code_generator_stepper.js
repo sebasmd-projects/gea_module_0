@@ -1,18 +1,18 @@
 /*
  * code_generator_stepper.js — /generate/code/ por pasos.
  *
- *   Identificacion > Simbolos > Segmentos > Certificacion > Posiciones
+ *   Referencia > Informacion > Codigos > Documento > Disposicion (revision)
  *
  * Sigue siendo **un solo formulario y un solo POST**: los pasos son
  * navegacion en el navegador. Sin este script los cinco paneles se ven
  * seguidos y el formulario se envia igual; por eso el indicador y los botones
  * Anterior / Siguiente nacen ocultos (`hidden`) y solo los muestra este script.
  *
- * Que pasos hay depende de lo que se elige: los de segmentos y de
- * certificacion/posiciones solo existen si algo los necesita
- * (`GEACodeForm.needsComposed()` y `GEACodeForm.certifying()`, de
- * `code_generator_segments.js` y `code_generator_certify.js`). El ultimo paso
- * disponible es el que lleva el boton de enviar.
+ * Que pasos hay depende de lo que se elige: «Informacion» y «Documento» solo
+ * existen si se certifica (`GEACodeForm.certifying()`, de
+ * `code_generator_certify.js`): sin archivo no hay informacion que pedir ni
+ * sobre que colocar nada. El ultimo paso disponible, la revision, es el que
+ * lleva el boton de enviar.
  *
  * Cada paso valida lo suyo antes de dejar avanzar, con las mismas reglas que
  * el servidor (`CodeGeneratorForm.clean()`): esto evita ir y volver, no
@@ -33,7 +33,7 @@
     return;
   }
 
-  var ORDER = ['identification', 'symbols', 'segments', 'certification', 'positions'];
+  var ORDER = ['reference', 'information', 'codes', 'document', 'review'];
 
   var panels = {};
   var items = {};
@@ -90,11 +90,7 @@
       return true;
     }
 
-    if (key === 'segments') {
-      return needsComposed();
-    }
-
-    if (key === 'certification' || key === 'positions') {
+    if (key === 'information' || key === 'document') {
       return certifying();
     }
 
@@ -129,8 +125,19 @@
     return problems;
   }
 
+  function expiryProblem() {
+    var issued = document.getElementById('id_issued_at');
+    var expires = document.getElementById('id_expires_at');
+
+    if (issued && expires && issued.value && expires.value && expires.value < issued.value) {
+      return [{ el: expires, text: msg('expiry') }];
+    }
+
+    return [];
+  }
+
   var validators = {
-    identification: function () {
+    reference: function () {
       var problems = [];
       var reference = document.getElementById('id_reference');
 
@@ -141,7 +148,18 @@
       return problems;
     },
 
-    symbols: function () {
+    information: function () {
+      var file = document.getElementById('id_source_file');
+      var hasFile = !!(file && file.files && file.files.length);
+
+      if (certifying() && !hasFile) {
+        return [{ el: file, text: msg('file') }].concat(expiryProblem());
+      }
+
+      return expiryProblem();
+    },
+
+    codes: function () {
       var problems = [];
       var barcode = checked('id_generate_barcode');
       var qr = checked('id_generate_qr');
@@ -177,38 +195,56 @@
         }
       }
 
+      if (radioValue('qr_logo_mode') === 'ISSUER') {
+        var logo = document.getElementById('id_qr_logo_issuer_logo');
+
+        if (logo && !logo.value) {
+          problems.push({
+            el: document.querySelector('input[name="qr_logo_mode"][value="ISSUER"]'),
+            text: msg('issuer-logo')
+          });
+        }
+      }
+
+      if (needsComposed()) {
+        var ids = [
+          'id_include_nit', 'id_include_initials', 'id_include_sequence',
+          'id_include_document_hash', 'id_include_date', 'id_include_random_code'
+        ];
+
+        if (!ids.some(checked)) {
+          problems.push({ el: document.getElementById(ids[0]), text: msg('segment') });
+        }
+
+        // Los dos identificadores de la plataforma, a la vez, solo con permiso.
+        if (checked('id_include_sequence') && checked('id_include_random_code') &&
+            !checked('id_allow_hash_and_random')) {
+          problems.push({
+            el: document.getElementById('id_include_random_code'),
+            text: msg('identifiers-many')
+          });
+        }
+      }
+
+      if (api.preview && barcode) {
+        var current = api.preview.state();
+
+        if (current.barcodeText.length > api.preview.barcodeMax) {
+          problems.push({
+            el: document.getElementById('id_generate_barcode'),
+            text: msg('too-long')
+          });
+        }
+      }
+
       return problems;
     },
 
-    segments: function () {
-      var ids = [
-        'id_include_nit', 'id_include_initials', 'id_include_sequence',
-        'id_include_document_hash', 'id_include_date', 'id_include_random_code'
-      ];
-
-      if (needsComposed() && !ids.some(checked)) {
-        return [{ el: document.getElementById(ids[0]), text: msg('segment') }];
-      }
-
+    document: function () {
       return [];
     },
 
-    certification: function () {
-      var file = document.getElementById('id_source_file');
-      var hasFile = !!(file && file.files && file.files.length);
-
-      if (certifying() && !hasFile) {
-        return [{ el: file, text: msg('file') }];
-      }
-
-      if (checked('id_include_document_hash') && !hasFile) {
-        return [{ el: file, text: msg('hash-file') }];
-      }
-
-      return [];
-    },
-
-    positions: function () {
+    review: function () {
       return [];
     }
   };
@@ -218,7 +254,7 @@
 
     // Las posiciones tienen campos de coordenadas con paso decimal que el
     // navegador marcaria como erroneos sin serlo: se validan en el servidor.
-    var generic = key === 'positions' ? [] : genericProblems(panel);
+    var generic = key === 'document' ? [] : genericProblems(panel);
     var specific = validators[key]();
 
     // Un mismo campo no se cuenta dos veces.
@@ -338,7 +374,7 @@
     if (shown !== current) {
       shown = current;
 
-      if (current === 'positions') {
+      if (current === 'document') {
         repaintStampPreview();
       }
 
@@ -526,4 +562,21 @@
   }
 
   api.goToStep = goTo;
+  api.currentStep = function () { return current; };
+
+  // Para el borrador: abre un paso sin validar, dando por vistos los anteriores.
+  api.restoreStep = function (key) {
+    var steps = availableSteps();
+
+    if (steps.indexOf(key) === -1) {
+      return;
+    }
+
+    steps.slice(0, steps.indexOf(key)).forEach(function (previous) {
+      done[previous] = true;
+    });
+
+    show(key, false);
+  };
+  api.availableSteps = availableSteps;
 }());

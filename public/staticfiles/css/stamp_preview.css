@@ -362,3 +362,124 @@
     flex: 1 1 100%;
   }
 }
+
+
+/* ---------------------------------------------------------------------
+   Cuadricula superpuesta (solo visual). Se pinta encima del PDF y debajo
+   de las cajas, y no recibe clics.
+   --------------------------------------------------------------------- */
+.gea-stamp-preview__grid {
+  position: absolute;
+  inset: 0;
+  pointer-events: none;
+}
+
+.gea-stamp-preview__grid[hidden] {
+  display: none;
+}
+
+.gea-stamp-preview__gridline {
+  position: absolute;
+  background: rgba(13, 110, 253, 0.28);
+}
+
+.gea-stamp-preview__gridline--v {
+  top: 0;
+  bottom: 0;
+  width: 1px;
+}
+
+.gea-stamp-preview__gridline--h {
+  left: 0;
+  right: 0;
+  height: 1px;
+}
+
+.gea-stamp-preview__gridtag {
+  position: absolute;
+  padding: 0 0.2rem;
+  font-size: 0.62rem;
+  line-height: 1.2;
+  font-variant-numeric: tabular-nums;
+  color: #0a3d91;
+  background: rgba(255, 255, 255, 0.85);
+  border-radius: 0.15rem;
+}
+
+.gea-stamp-preview__gridtag--x {
+  top: 0;
+  transform: translateX(2px);
+}
+
+.gea-stamp-preview__gridtag--y {
+  left: 0;
+  transform: translateY(50%);
+}
+
+.gea-stamp-preview__grid-toggle {
+  display: inline-flex;
+  align-items: center;
+  gap: 0.35rem;
+}
+
+.gea-stamp-preview__grid-toggle .form-check-input {
+  margin-top: 0;
+  float: none;
+  margin-left: 0;
+}
+
+/* Tarjetas colapsables de las posiciones. */
+.gea-placement__summary {
+  display: flex;
+  align-items: center;
+  gap: 0.5rem;
+  width: 100%;
+  padding: 0;
+  border: 0;
+  background: transparent;
+  color: inherit;
+  text-align: left;
+  font-weight: 600;
+  font-size: 0.85rem;
+}
+
+.gea-placement__summary:focus-visible {
+  outline: 3px solid var(--bs-primary, #0d6efd);
+  outline-offset: 2px;
+}
+
+.gea-placement__summary-text {
+  flex: 1 1 auto;
+  min-width: 0;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.gea-placement__chevron {
+  transition: transform 0.15s;
+}
+
+.gea-placement__summary[aria-expanded="true"] .gea-placement__chevron {
+  transform: rotate(90deg);
+}
+
+.gea-placement__group + .gea-placement__group {
+  border-top: 1px dashed var(--bs-border-color, #dee2e6);
+  padding-top: 0.5rem;
+}
+
+.gea-placement__group-title {
+  margin: 0 0 0.35rem;
+  font-size: 0.7rem;
+  font-weight: 700;
+  letter-spacing: 0.04em;
+  text-transform: uppercase;
+  color: var(--bs-secondary-color, #6c757d);
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .gea-placement__chevron {
+    transition: none;
+  }
+}

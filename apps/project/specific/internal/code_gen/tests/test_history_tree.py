@@ -262,7 +262,7 @@ class HistoryPageTestCase(TestCase):
         response = self.client.get(self.url, {'view': 'tree'})
 
         self.assertEqual(response.status_code, 200)
-        self.assertContains(response, 'Bonos 1872')
+        self.assertContains(response, 'BONOS 1872')
         self.assertContains(response, 'AEGIS-1')
         self.assertContains(response, 'AEGIS-2')
 
@@ -591,4 +591,4 @@ class StaleContextTestCase(TestCase):
             request,
         )
 
-        self.assertIn('Bonos 1872', html)
+        self.assertIn('BONOS 1872', html)

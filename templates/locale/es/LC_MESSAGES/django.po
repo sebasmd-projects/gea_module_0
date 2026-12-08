@@ -4334,3 +4334,184 @@ msgstr "Anclaje y blockchain"
 #: templates/dashboard/pages/documents/code_gen/summary_list.html
 msgid "View summary"
 msgstr "Ver resumen"
+
+msgid "This issuer has no logos yet. Upload one or choose another QR logo."
+msgstr "Este emisor aún no tiene logos. Sube uno o elige otro logo para el QR."
+
+msgid "Choose one platform identifier: the automatic sequence or the random code."
+msgstr "Elige un identificador de la plataforma: la secuencia automática o el código aleatorio."
+
+msgid "The automatic sequence and the random code do the same job: choose one, or tick \"Allow several identifiers\"."
+msgstr "La secuencia automática y el código aleatorio hacen lo mismo: elige uno, o marca «Permitir varios identificadores»."
+
+msgid "The visible text is too long for a barcode."
+msgstr "El texto visible es demasiado largo para un código de barras."
+
+msgid "The expiry date cannot be before the issue date."
+msgstr "La fecha de vencimiento no puede ser anterior a la de emisión."
+
+msgid "The draft was restored."
+msgstr "Se restauró el borrador."
+
+msgid "Choose the document again: the browser does not keep files."
+msgstr "Vuelve a elegir el documento: el navegador no conserva los archivos."
+
+msgid "Discard draft"
+msgstr "Descartar borrador"
+
+msgid "Information"
+msgstr "Información"
+
+msgid "Codes"
+msgstr "Códigos"
+
+msgid "(opens in a new tab)"
+msgstr "(se abre en una pestaña nueva)"
+
+msgid "It is saved in capital letters, with the extra spaces removed."
+msgstr "Se guarda en mayúsculas y sin espacios de más."
+
+msgid "No selected user matches."
+msgstr "Ningún usuario seleccionado coincide."
+
+msgid "Available"
+msgstr "Disponibles"
+
+msgid "Not used"
+msgstr "Sin usar"
+
+msgid "Active:"
+msgstr "Activos:"
+
+msgid "No identifier selected."
+msgstr "Ningún identificador seleccionado."
+
+msgid "Unique identifiers"
+msgstr "Identificadores únicos"
+
+msgid "What makes each code different from the rest. By default the code carries one platform identifier (the sequence or the random code), plus the document hash when you certify."
+msgstr "Lo que hace distinto a cada código. Por defecto el código lleva un identificador de la plataforma (la secuencia o el código aleatorio) y, al certificar, el hash del documento."
+
+msgid "With initials it reads like ASE_00000042."
+msgstr "Con iniciales se lee como ASE_00000042."
+
+msgid "Letters and digits drawn at random, never repeated. It does not depend on the file."
+msgstr "Letras y dígitos al azar, sin repetirse. No depende del archivo."
+
+msgid "Other segments"
+msgstr "Otros segmentos"
+
+msgid "Loading logos…"
+msgstr "Cargando logos…"
+
+msgid "This issuer has no logos yet."
+msgstr "Este emisor aún no tiene logos."
+
+msgid "The logos could not be loaded."
+msgstr "No se pudieron cargar los logos."
+
+msgid "The logo could not be uploaded."
+msgstr "No se pudo subir el logo."
+
+msgid "Choose an image first."
+msgstr "Elige primero una imagen."
+
+msgid "This issuer already has the maximum number of logos."
+msgstr "Este emisor ya tiene el máximo de logos."
+
+msgid "default"
+msgstr "predeterminado"
+
+msgid "last uploaded"
+msgstr "último subido"
+
+msgid "{n} of {max} logos"
+msgstr "{n} de {max} logos"
+
+msgid "Logo"
+msgstr "Logo"
+
+msgid "Logos of the issuer"
+msgstr "Logos del emisor"
+
+msgid "New logo image"
+msgstr "Imagen del logo nuevo"
+
+msgid "Upload logo"
+msgstr "Subir logo"
+
+msgid "Make default"
+msgstr "Marcar como predeterminado"
+
+msgid "‹document id›"
+msgstr "‹id del documento›"
+
+msgid "Too long: a barcode accepts at most {max} characters."
+msgstr "Demasiado largo: un código de barras admite como máximo {max} caracteres."
+
+msgid "Above {rec} characters the symbol gets very wide and is harder to scan."
+msgstr "Por encima de {rec} caracteres el símbolo queda muy ancho y es más difícil de leer."
+
+msgid "Random code"
+msgstr "Código aleatorio"
+
+msgid "Public verification URL"
+msgstr "URL pública de verificación"
+
+msgid "Custom content"
+msgstr "Contenido propio"
+
+msgid "reserved when generating"
+msgstr "se reserva al generar"
+
+msgid "taken from the file"
+msgstr "sale del archivo"
+
+msgid "fixed"
+msgstr "fijo"
+
+msgid "Issuer institutional logo"
+msgstr "Logo institucional Emisor"
+
+msgid "The QR code is off."
+msgstr "El QR está desactivado."
+
+msgid "It encodes"
+msgstr "Codifica"
+
+msgid "Made of"
+msgstr "Compuesto por"
+
+msgid "Review everything before generating. Each block has a link to the step where you can change it."
+msgstr "Revisa todo antes de generar. Cada bloque enlaza al paso donde se cambia."
+
+msgid "Edit"
+msgstr "Editar"
+
+msgid "Not set"
+msgstr "Sin definir"
+
+msgid "Issue date"
+msgstr "Fecha de emisión"
+
+msgid "Expiry date"
+msgstr "Fecha de vencimiento"
+
+msgid "The QR encodes"
+msgstr "El QR codifica"
+
+msgid "No placements: the layout chosen above is used."
+msgstr "Sin posiciones: se usa la disposición elegida arriba."
+
+msgid "Off"
+msgstr "Desactivado"
+
+msgid "characters"
+msgstr "caracteres"
+
+msgid "Coordinates are in PostScript points (72 pt = 1 inch), measured from the anchor towards the inside of the page. The grid counts from the bottom-left corner, which is where a BL anchor starts."
+msgstr "Las coordenadas están en puntos PostScript (72 pt = 1 pulgada), medidas desde el ancla hacia el interior de la página. La cuadrícula cuenta desde la esquina inferior izquierda, donde empieza un ancla BL."
+
+msgid "Position and size"
+msgstr "Posición y tamaño"
+

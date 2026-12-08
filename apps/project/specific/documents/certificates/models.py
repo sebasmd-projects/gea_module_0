@@ -13,6 +13,7 @@ from django.utils.translation import gettext_lazy as _
 from encrypted_model_fields.fields import EncryptedCharField
 
 from apps.common.utils.models import TimeStampedModel
+from apps.common.utils.normalize import normalize_title
 from apps.project.common.users.models import UserModel
 
 from .checks import MIN_ISSUER_KEY_LENGTH
@@ -657,6 +658,10 @@ class DocumentVerificationModel(TimeStampedModel):
         return f"{self.document_title} [{self.public_code}]"
 
     def save(self, *args, **kwargs):
+        # Titulo en mayusculas, sin espacios de mas: la misma funcion que el
+        # formulario y el JS (`apps/common/utils/normalize.py`).
+        self.document_title = normalize_title(self.document_title, max_length=200)
+
         if not self.public_code:
             self.public_code = generate_unique_public_code(
                 type(self),
@@ -945,6 +950,10 @@ class AegisSummaryModel(TimeStampedModel):
         return f'{self.title} [{self.public_code or self.uuid_prefix}]'
 
     def save(self, *args, **kwargs):
+        # Titulo en mayusculas, sin espacios de mas: la misma funcion que el
+        # formulario y el JS (`apps/common/utils/normalize.py`).
+        self.title = normalize_title(self.title, max_length=200)
+
         if not self.public_code:
             self.public_code = generate_unique_public_code(
                 type(self),
@@ -1163,15 +1172,6 @@ class ExternalIssuerModel(TimeStampedModel):
         ),
     )
 
-    qr_logo = models.ImageField(
-        _('QR logo'),
-        upload_to='code_gen/issuers/',
-        blank=True,
-        validators=[validate_issuer_logo_size],
-        help_text=_(
-            'Printed in the centre of the QR. Empty: the GEA logo.'),
-    )
-
     default_certificate_type = models.CharField(
         _('Certificate type'),
         max_length=100,
@@ -1229,6 +1229,27 @@ class ExternalIssuerModel(TimeStampedModel):
         return bool(self.is_active and expected and matches)
 
     # ---------- QR ----------
+
+    def resolved_qr_logo(self):
+        """
+        El logo que lleva el QR de este emisor, o ``None`` para el de GEA.
+
+        Es **el unico sitio** donde se decide: el predeterminado si lo hay y,
+        si no, el ultimo que se subio. Lo usan la API externa y el generador.
+        """
+        logos = list(self.logos.filter(is_active=True).order_by('-created'))
+
+        for logo in logos:
+            if logo.is_default:
+                return logo
+
+        return logos[0] if logos else None
+
+    def qr_logo_file(self):
+        """El fichero del logo resuelto (``FieldFile``), o ``None``."""
+        logo = self.resolved_qr_logo()
+
+        return logo.image if logo and logo.image else None
 
     @property
     def qr_hosts(self) -> list:
@@ -1294,6 +1315,182 @@ class ExternalIssuerModel(TimeStampedModel):
         ordering = ['name']
 
 
+#: Cuantos logos puede tener un emisor. Mas no sirven de nada --el QR lleva uno
+#: solo-- y cada uno es una imagen mas en una carpeta que se sirve publica.
+MAX_ISSUER_LOGOS = 3
+
+
+class ExternalIssuerLogoModel(TimeStampedModel):
+    """
+    Un logo del QR de un emisor. Un emisor tiene hasta ``MAX_ISSUER_LOGOS``.
+
+    Antes era un solo campo ``ExternalIssuerModel.qr_logo``. Ahora son filas
+    porque un emisor tiene mas de una marca (la institucional, la de un
+    programa...) y quien certifica elige cual lleva cada QR.
+
+    * **Un solo predeterminado por emisor.** Marcar uno desmarca los demas en
+      la misma transaccion (``save``). La ``UniqueConstraint`` parcial lo
+      respalda donde el motor la soporta; MySQL ignora las restricciones con
+      condicion, asi que ahi la regla la sostiene ``save()``.
+    * **Sin predeterminado** se usa el ultimo subido
+      (``ExternalIssuerModel.resolved_qr_logo``).
+    * **Sin duplicados:** ``content_hash`` es el SHA-256 de la imagen, y subir
+      la misma imagen otra vez al mismo emisor no crea otra fila
+      (``add_for_issuer``).
+    """
+
+    id = models.UUIDField(
+        'ID', default=uuid.uuid4, primary_key=True, editable=False)
+
+    issuer = models.ForeignKey(
+        ExternalIssuerModel,
+        on_delete=models.CASCADE,
+        related_name='logos',
+        verbose_name=_('External issuer'),
+    )
+
+    image = models.ImageField(
+        _('Logo'),
+        upload_to='code_gen/issuers/',
+        validators=[validate_issuer_logo_size],
+        help_text=_('Printed in the centre of the QR. 1 MB at most.'),
+    )
+
+    is_default = models.BooleanField(_('Default logo'), default=False)
+
+    content_hash = models.CharField(
+        _('Image SHA-256'), max_length=64, blank=True, editable=False)
+
+    @staticmethod
+    def hash_of(file) -> str:
+        """SHA-256 de un fichero, dejandolo donde estaba."""
+        digest = hashlib.sha256()
+
+        try:
+            file.seek(0)
+        except (AttributeError, ValueError, OSError):
+            pass
+
+        for chunk in iter(lambda: file.read(64 * 1024), b''):
+            digest.update(chunk)
+
+        try:
+            file.seek(0)
+        except (AttributeError, ValueError, OSError):
+            pass
+
+        return digest.hexdigest()
+
+    def _digest(self) -> str:
+        if self.content_hash:
+            return self.content_hash
+
+        if not self.image:
+            return ''
+
+        try:
+            return self.hash_of(self.image.file)
+        except (OSError, ValueError):
+            return ''
+
+    def clean(self):
+        super().clean()
+
+        if not self.issuer_id:
+            return
+
+        if self._state.adding:
+            total = type(self).objects.filter(issuer_id=self.issuer_id).count()
+
+            if total >= MAX_ISSUER_LOGOS:
+                raise ValidationError(
+                    _('An issuer can have at most %(max)s logos.')
+                    % {'max': MAX_ISSUER_LOGOS}
+                )
+
+        digest = self._digest()
+
+        if digest and type(self).objects.filter(
+            issuer_id=self.issuer_id, content_hash=digest
+        ).exclude(pk=self.pk).exists():
+            raise ValidationError(
+                _('This issuer already has this same image as a logo.'))
+
+    def save(self, *args, **kwargs):
+        from django.db import transaction
+
+        # Fuera de `clean()` tambien: un guardado directo no pasa por los
+        # formularios, y el limite no puede depender de que alguien valide.
+        if self._state.adding:
+            self.clean()
+
+        if self.image and not self.content_hash:
+            self.content_hash = self._digest()
+
+        with transaction.atomic():
+            if self.is_default and self.issuer_id:
+                # Se desmarcan los otros antes de guardar este: con la
+                # restriccion parcial activa, al reves chocarian.
+                type(self).objects.filter(
+                    issuer_id=self.issuer_id, is_default=True
+                ).exclude(pk=self.pk).update(is_default=False)
+
+            super().save(*args, **kwargs)
+
+    @classmethod
+    def add_for_issuer(cls, issuer, file, *, make_default=False):
+        """
+        Anade un logo al emisor. Devuelve ``(logo, created)``.
+
+        La misma imagen (mismo SHA-256) no crea otra fila: devuelve la que ya
+        habia, y con ``make_default`` la deja como predeterminada.
+        """
+        from django.db import transaction
+
+        digest = cls.hash_of(file)
+
+        with transaction.atomic():
+            existing = cls.objects.filter(
+                issuer=issuer, content_hash=digest).first()
+
+            if existing:
+                if make_default and not existing.is_default:
+                    existing.is_default = True
+                    existing.save()
+
+                return existing, False
+
+            logo = cls(
+                issuer=issuer, image=file, is_default=make_default,
+                content_hash=digest)
+            logo.save()
+
+            return logo, True
+
+    def mark_default(self):
+        """Lo deja como el predeterminado de su emisor."""
+        self.is_default = True
+        self.save()
+
+    def __str__(self):
+        return f'{self.issuer.slug}: {self.image.name}'
+
+    class Meta:
+        db_table = 'apps_certificates_external_issuer_logo'
+        verbose_name = _('Issuer logo')
+        verbose_name_plural = _('Issuer logos')
+        ordering = ['-created']
+        constraints = [
+            models.UniqueConstraint(
+                fields=['issuer'],
+                condition=models.Q(is_default=True),
+                name='one_default_logo_per_issuer',
+            ),
+        ]
+
+
 # Sin `key_hash` en el historial: es lo unico que permite comprobar una clave,
 # y el historial lo lee cualquiera con acceso al admin.
 auditlog.register(ExternalIssuerModel, exclude_fields=['key_hash'])
+
+auditlog.register(ExternalIssuerLogoModel)

@@ -408,7 +408,7 @@ class TestTheActionsAreTheOperatorsOnly(HolderTestCase):
         """
         html = self.page(self.ana)
 
-        self.assertIn('Resumen', html)
+        self.assertIn('RESUMEN', html)
 
 
 class TestTheAccessRuleIsOneRule(HolderTestCase):

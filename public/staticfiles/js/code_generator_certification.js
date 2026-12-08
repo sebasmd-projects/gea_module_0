@@ -1,12 +1,11 @@
 /*
- * code_generator_certification.js — el paso «Certificacion del documento» de
+ * code_generator_certification.js — el paso «Informacion» de
  * /generate/code/.
  *
  *   - «Quitar» limpia el archivo elegido y avisa a la vista previa de las
  *     posiciones, que lee ese mismo `<input>`.
- *   - El titulo del documento es opcional: mientras se escribe la referencia y
- *     se elige el archivo, su `placeholder` muestra el que pondra el servidor
- *     (`referencia-nombre-corto-del-archivo`).
+ *   - La referencia y el titulo se pasan a mayusculas; el titulo es opcional y
+ *     su `placeholder` muestra el que pondra el servidor.
  *   - El desplegable de emisor solo cuenta con el tipo «Documento generico»:
  *     con el otro se deshabilita, para que no viaje en el envio.
  *   - «Agregar emisor» manda un alta rapida a `code_gen:issuer_create` desde un
@@ -49,48 +48,69 @@
   }
 
   // ------------------------------------------------------------------
-  // Titulo por defecto, como placeholder
+  // Referencia y titulo: en mayusculas, como los guarda el servidor
+  // (`apps/common/utils/normalize.py`; las funciones puras viven en
+  // `code_generator_text.js`, y una prueba las compara con las de Python).
+  //
+  // Al teclear solo se pasa a mayusculas, respetando el cursor: colapsar los
+  // espacios en cada tecla impediria escribir el espacio entre dos palabras.
+  // El resto —recortar y colapsar— se aplica al salir del campo.
   // ------------------------------------------------------------------
   var reference = byId('id_reference');
   var title = byId('id_document_title');
+  var text = window.GEACodeText;
 
-  function stripAccents(value) {
-    return (value || '').normalize('NFKD').replace(/[̀-ͯ]/g, '');
-  }
+  function liveUpper(input) {
+    var upper = input.value.toUpperCase();
 
-  // Espejo de `services.codes.short_file_name`.
-  function shortFileName(filename) {
-    var stem = String(filename || '').replace(/\\/g, '/').split('/').pop();
-    var dot = stem.lastIndexOf('.');
-
-    if (dot > 0) {
-      stem = stem.slice(0, dot);
+    if (upper === input.value) {
+      return;
     }
 
-    return stripAccents(stem)
-      .toLowerCase()
-      .replace(/[^a-z0-9]+/g, '-')
-      .replace(/^-+|-+$/g, '')
-      .slice(0, 40)
-      .replace(/-+$/g, '');
+    var start = input.selectionStart;
+    var end = input.selectionEnd;
+
+    input.value = upper;
+
+    try {
+      input.setSelectionRange(start, end);
+    } catch (error) { /* tipo de campo sin seleccion */ }
   }
 
+  function settle(input) {
+    var normalized = text.normalizeTitle(input.value);
+
+    if (normalized !== input.value) {
+      input.value = normalized;
+      fire(input, 'input');
+    }
+  }
+
+  [reference, title].forEach(function (input) {
+    if (!input || !text) {
+      return;
+    }
+
+    input.addEventListener('input', function (event) {
+      if (event.isTrusted) {
+        liveUpper(input);
+      }
+    });
+    input.addEventListener('blur', function () { settle(input); });
+  });
+
+  // El titulo por defecto, como placeholder: `REFERENCIA-NOMBRE-CORTO`.
   function syncTitlePlaceholder() {
-    if (!title) {
+    if (!title || !text) {
       return;
     }
 
     var file = fileInput && fileInput.files && fileInput.files[0];
-    var parts = [
-      reference ? reference.value.trim() : '',
-      file ? shortFileName(file.name) : ''
-    ].filter(Boolean);
+    var value = text.defaultTitle(
+      reference ? reference.value : '', file ? file.name : ''
+    );
 
-    if (!parts.length) {
-      parts = [title.getAttribute('data-default-placeholder') || ''];
-    }
-
-    title.placeholder = parts.join('-').slice(0, 200);
+    title.placeholder = value || title.getAttribute('data-default-placeholder') || '';
   }
 
   if (title) {
@@ -118,7 +138,12 @@
     }
 
     var type = document.querySelector('input[name="certificate_type"]:checked');
-    issuerSelect.disabled = !(type && type.value === 'GENERIC');
+    var disabled = !(type && type.value === 'GENERIC');
+
+    if (issuerSelect.disabled !== disabled) {
+      issuerSelect.disabled = disabled;
+      document.dispatchEvent(new CustomEvent('gea:issuer-changed'));
+    }
   }
 
   Array.prototype.forEach.call(
@@ -153,7 +178,7 @@
   }
 
   function slugify(value) {
-    return stripAccents(value)
+    return String(value || '').normalize('NFKD').replace(/[\u0300-\u036f]/g, '')
       .toLowerCase()
       .replace(/[^a-z0-9]+/g, '-')
       .replace(/^-+|-+$/g, '')

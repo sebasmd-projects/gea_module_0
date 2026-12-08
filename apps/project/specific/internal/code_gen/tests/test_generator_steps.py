@@ -2,8 +2,8 @@
 """
 `/generate/code/` por pasos: lo que decide el servidor.
 
-El formulario se recorre en el navegador en cinco pasos (Identificacion,
-Simbolos, Segmentos, Certificacion, Posiciones), pero **sigue siendo un solo
+El formulario se recorre en el navegador en cinco pasos (Referencia,
+Informacion, Codigos, Documento, Disposicion), pero **sigue siendo un solo
 POST**, y lo que de verdad es una regla vive aqui y no en el JS: una regla que
 solo estuviera en el navegador no seria una regla.
 
@@ -105,14 +105,14 @@ class StepsTestCase(TestCase):
 
 
 # ======================================================================
-# Hash y codigo aleatorio: excluyentes por defecto
+# Identificadores unicos: uno de plataforma, mas el hash al certificar
 # ======================================================================
 
-class TestHashAndRandomAreExclusive(StepsTestCase):
+class TestTheIdentifierRule(StepsTestCase):
     """
-    Hacen lo mismo --volver unico el codigo--, y con fecha y NIT llevar los dos
-    lo deja demasiado largo. El servidor rechaza los dos a la vez salvo que se
-    pida expresamente.
+    Los de la plataforma --secuencia y codigo aleatorio-- son redundantes: por
+    defecto **uno**. Al certificar se suma el hash (hash + secuencia, o hash +
+    aleatorio). Los tres a la vez solo con «Permitir varios identificadores».
     """
 
     def post(self, **overrides):
@@ -120,31 +120,35 @@ class TestHashAndRandomAreExclusive(StepsTestCase):
         payload['source_file'] = an_upload()
         return self.client.post(self.url, payload)
 
-    def test_both_at_once_are_rejected(self):
+    def test_the_two_platform_identifiers_at_once_are_rejected(self):
         response = self.post(
-            include_document_hash='on', include_random_code='on'
+            include_sequence='on', include_random_code='on'
         )
 
         self.assertEqual(response.status_code, 200)
         self.assertIn('include_random_code', response.context['form'].errors)
         self.assertFalse(CodeRegistrationModel.objects.exists())
 
-    def test_the_hash_alone_is_accepted(self):
-        response = self.post(include_document_hash='on')
-
-        self.assertEqual(response.status_code, 302)
-
-    def test_the_random_code_alone_is_accepted(self):
-        response = self.post(include_random_code='on')
-
-        self.assertEqual(response.status_code, 302)
-
-    def test_both_are_accepted_when_asked_for_expressly(self):
+    def test_all_three_need_the_permission(self):
         response = self.post(
             include_document_hash='on',
+            include_sequence='on',
             include_random_code='on',
-            allow_hash_and_random='on',
         )
+
+        self.assertEqual(response.status_code, 200)
+        self.assertIn('include_random_code', response.context['form'].errors)
+
+    def test_the_hash_adds_to_the_sequence(self):
+        response = self.post(
+            include_document_hash='on', include_sequence='on')
+
+        self.assertEqual(response.status_code, 302)
+
+    def test_the_hash_adds_to_the_random_code(self):
+        """Antes era un error: el hash y el aleatorio eran excluyentes."""
+        response = self.post(
+            include_document_hash='on', include_random_code='on')
 
         self.assertEqual(response.status_code, 302)
 
@@ -152,9 +156,18 @@ class TestHashAndRandomAreExclusive(StepsTestCase):
         self.assertTrue(registration.hash_fragment)
         self.assertTrue(registration.random_code)
 
-    def test_each_keeps_its_own_length(self):
+    def test_the_hash_alone_is_accepted(self):
+        self.assertEqual(
+            self.post(include_document_hash='on').status_code, 302)
+
+    def test_the_random_code_alone_is_accepted(self):
+        self.assertEqual(
+            self.post(include_random_code='on').status_code, 302)
+
+    def test_all_three_are_accepted_when_asked_for_expressly(self):
         response = self.post(
             include_document_hash='on',
+            include_sequence='on',
             include_random_code='on',
             allow_hash_and_random='on',
             hash_fragment_length=20,
@@ -166,17 +179,32 @@ class TestHashAndRandomAreExclusive(StepsTestCase):
         registration = CodeRegistrationModel.objects.get()
         self.assertEqual(len(registration.hash_fragment), 20)
         self.assertEqual(len(registration.random_code), 9)
+        self.assertTrue(registration.sequence)
 
     def test_the_form_says_so_without_going_through_the_view(self):
         form = CodeGeneratorForm(
             data=self.data(
-                include_document_hash='on', include_random_code='on'
+                include_sequence='on', include_random_code='on'
             ),
-            files={'source_file': an_upload()},
         )
 
         self.assertFalse(form.is_valid())
         self.assertIn('include_random_code', form.errors)
+
+    def test_the_sequence_is_the_default_identifier(self):
+        self.assertTrue(CodeGeneratorForm().fields['include_sequence'].initial)
+        self.assertIn(
+            'checked',
+            re.search(
+                r'<input [^>]*id="id_include_sequence"[^>]*>',
+                self.client.get(self.url).content.decode('utf-8')
+            ).group(0),
+        )
+
+    def test_the_checkbox_is_renamed_for_the_person(self):
+        label = str(CodeGeneratorForm().fields['allow_hash_and_random'].label)
+
+        self.assertEqual(label, 'Allow several identifiers')
 
 
 # ======================================================================
@@ -308,9 +336,9 @@ class TestTheDefaultTitle(StepsTestCase):
     def test_the_default_title(self):
         self.assertEqual(
             default_document_title('AEGIS Edicion', 'Informe Final (v2).pdf'),
-            'AEGIS Edicion-informe-final-v2',
+            'AEGIS EDICION-INFORME-FINAL-V2',
         )
-        self.assertEqual(default_document_title('Solo ref', ''), 'Solo ref')
+        self.assertEqual(default_document_title('Solo ref', ''), 'SOLO REF')
 
     def test_an_empty_title_uses_reference_and_file_name(self):
         response = self.certify()
@@ -320,7 +348,7 @@ class TestTheDefaultTitle(StepsTestCase):
         document = DocumentVerificationModel.objects.get()
         self.assertEqual(
             document.document_title,
-            'AEGIS Special Edition-informe-final-v2',
+            'AEGIS SPECIAL EDITION-INFORME-FINAL-V2',
         )
 
     def test_a_typed_title_is_kept(self):
@@ -329,7 +357,7 @@ class TestTheDefaultTitle(StepsTestCase):
         self.assertEqual(response.status_code, 302)
         self.assertEqual(
             DocumentVerificationModel.objects.get().document_title,
-            'Mi titulo',
+            'MI TITULO',
         )
 
     def test_the_title_field_is_not_required(self):
@@ -737,8 +765,7 @@ class TestTheStepsPage(StepsTestCase):
         positions = [
             html.index('data-step="%s"' % key)
             for key in (
-                'identification', 'symbols', 'segments', 'certification',
-                'positions',
+                'reference', 'information', 'codes', 'document', 'review',
             )
         ]
 
@@ -762,7 +789,7 @@ class TestTheStepsPage(StepsTestCase):
     def test_every_step_has_a_title_the_focus_can_land_on(self):
         html = self.html()
 
-        for key in ('identification', 'symbols', 'segments', 'certification', 'positions'):
+        for key in ('reference', 'information', 'codes', 'document', 'review'):
             self.assertRegex(
                 html,
                 r'<h2 [^>]*id="stepTitle-%s" tabindex="-1" data-step-title' % key,
@@ -806,7 +833,7 @@ class TestTheStepsPage(StepsTestCase):
 
         logo = [
             html.index('name="qr_logo_mode" value="%s"' % v)
-            for v in ('CUSTOM', 'DEFAULT', 'NONE')
+            for v in ('ISSUER', 'CUSTOM', 'DEFAULT', 'NONE')
         ]
         self.assertEqual(logo, sorted(logo))
 
@@ -817,6 +844,7 @@ class TestTheStepsPage(StepsTestCase):
             'data-shown-when-radio="barcode_content=CUSTOM"',
             'data-shown-when-radio="qr_content=CUSTOM"',
             'data-shown-when-radio="qr_logo_mode=CUSTOM"',
+            'data-shown-when-radio="qr_logo_mode=ISSUER"',
             'data-shown-when-radio="certificate_type=GENERIC"',
             'data-shown-when="#id_generate_barcode"',
             'data-shown-when="#id_generate_qr"',
@@ -846,16 +874,16 @@ class TestTheStepsPage(StepsTestCase):
     def test_the_file_can_be_removed(self):
         self.assertIn('id="clearSourceFile"', self.html())
 
-    def test_the_layout_workspace_moved_to_the_last_step(self):
+    def test_the_layout_workspace_is_in_the_document_step(self):
         html = self.html()
 
         self.assertGreater(
             html.index('id="layoutWorkspace"'),
-            html.index('id="stepTitle-positions"'),
+            html.index('id="stepTitle-document"'),
         )
         self.assertGreater(
             html.index('id="id_stamp_layout"'),
-            html.index('id="stepTitle-positions"'),
+            html.index('id="stepTitle-document"'),
         )
 
     def test_a_server_error_marks_the_step_to_open(self):
@@ -866,8 +894,8 @@ class TestTheStepsPage(StepsTestCase):
         response = self.client.post(self.url, self.data())
 
         self.assertEqual(response.status_code, 200)
-        self.assertEqual(response.context['error_step'], 'segments')
-        self.assertIn('data-error-step="segments"', response.content.decode('utf-8'))
+        self.assertEqual(response.context['error_step'], 'codes')
+        self.assertIn('data-error-step="codes"', response.content.decode('utf-8'))
 
     def test_the_symbols_error_belongs_to_a_field_so_its_step_opens(self):
         response = self.client.post(self.url, self.data(
@@ -926,8 +954,8 @@ class TestTheStepsPageIsTranslated(StepsTestCase):
             'Logo institucional GEA',
             'Iniciales de la referencia',
             'Secuencia automática',
-            'Usar hash y código aleatorio a la vez',
-            'Posiciones sobre el documento',         # plantilla
+            'Permitir varios identificadores',
+            'Información',                           # plantilla
             'Texto visible',
             'Pasos del formulario',
             'Buscar usuarios',
@@ -936,10 +964,9 @@ class TestTheStepsPageIsTranslated(StepsTestCase):
 
     def test_the_server_errors_come_in_spanish(self):
         payload = self.data(
-            include_document_hash='on', include_random_code='on')
-        payload['source_file'] = an_upload()
+            include_sequence='on', include_random_code='on')
 
         response = self.client.post(
             self.url, payload, HTTP_ACCEPT_LANGUAGE='es')
 
-        self.assertIn('cumplen la misma función', response.content.decode('utf-8'))
+        self.assertIn('hacen lo mismo', response.content.decode('utf-8'))
