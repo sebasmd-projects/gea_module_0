@@ -119,6 +119,16 @@
     el.dispatchEvent(new Event(type, { bubbles: true }));
   }
 
+  var hadFile = false;
+
+  function syncFileNote() {
+    var file = document.getElementById('id_source_file');
+
+    if (fileNote) {
+      fileNote.hidden = !(hadFile && !(file && file.files && file.files.length));
+    }
+  }
+
   function restore(draft) {
     var touched = [];
 
@@ -171,9 +181,14 @@
       notice.hidden = false;
     }
 
-    if (fileNote) {
-      fileNote.hidden = !draft.hadFile;
-    }
+    // Algunos navegadores devuelven el archivo solos al volver atras, pero lo
+    // hacen despues de cargar la pagina: el aviso se decide de nuevo al
+    // terminar la carga y cuando se elige un archivo.
+    hadFile = !!draft.hadFile;
+    syncFileNote();
+    window.addEventListener('load', function () {
+      window.setTimeout(syncFileNote, 0);
+    });
 
     dirty = true;
   }
@@ -199,6 +214,12 @@
         store('remove', KEY);
       }
     }
+  }
+
+  var sourceFile = document.getElementById('id_source_file');
+
+  if (sourceFile) {
+    sourceFile.addEventListener('change', syncFileNote);
   }
 
   form.addEventListener('input', scheduleSave);

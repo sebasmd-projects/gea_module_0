@@ -55,11 +55,9 @@
     setManual(expires.value !== text.addOneYear(issued.value));
   }
 
-  expires.addEventListener('input', function (event) {
-    if (!event.isTrusted) {
-      return;
-    }
-
+  // Este script solo dispara `change` sobre el vencimiento, nunca `input`: un
+  // `input` es siempre de quien lo edita.
+  expires.addEventListener('input', function () {
     // Vaciarlo devuelve el control al calculo; cualquier otro valor distinto
     // del calculado es manual.
     setManual(!!expires.value && expires.value !== text.addOneYear(issued.value));

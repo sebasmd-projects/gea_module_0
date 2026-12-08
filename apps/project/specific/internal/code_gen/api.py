@@ -1098,6 +1098,13 @@ def issuer_logos(request, slug):
     from apps.project.specific.documents.certificates.models import (
         ExternalIssuerLogoModel, validate_issuer_logo_size)
 
+    from django.http import Http404
+
+    # La puerta, a la vista: personal interno o 404. El detalle (permisos de
+    # escritura, emisor activo) lo resuelve `_issuer_for_logos`.
+    if not _is_internal(request.user):
+        raise Http404
+
     writing = request.method == 'POST'
     issuer = _issuer_for_logos(request, slug, writing=writing)
 
@@ -1144,6 +1151,11 @@ def issuer_logos(request, slug):
 @require_http_methods(['POST'])
 def issuer_logo_default(request, slug, pk):
     """Marca un logo como el predeterminado de su emisor (y desmarca el resto)."""
+    from django.http import Http404
+
+    if not _is_internal(request.user):
+        raise Http404
+
     issuer = _issuer_for_logos(request, slug, writing=True)
 
     logo = get_object_or_404(issuer.logos.filter(is_active=True), pk=pk)
