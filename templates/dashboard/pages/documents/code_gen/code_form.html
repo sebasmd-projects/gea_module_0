@@ -36,6 +36,14 @@
       seguidos y el formulario se envia igual. Los mensajes del JS viajan en
       `data-msg-*` para que salgan traducidos.
     {% endcomment %}
+    {% comment %}
+      Un solo formulario y un solo POST. Los pasos son navegacion en el
+      navegador (`code_generator_stepper.js`): sin JS los cinco paneles se ven
+      seguidos y el formulario se envia igual. Los mensajes del JS viajan en
+      `data-msg-*` para que salgan traducidos.
+
+      Referencia > Informacion > Codigos > Documento > Disposicion (revision).
+    {% endcomment %}
     <form method="post" enctype="multipart/form-data" novalidate id="codeGeneratorForm"
           data-error-step="{{ error_step|default:'' }}"
           data-msg-required="{% trans 'This field is required.' %}"
@@ -43,9 +51,14 @@
           data-msg-barcode-text="{% trans 'Enter the text to encode in the barcode.' %}"
           data-msg-qr-text="{% trans 'Enter the content for the QR code.' %}"
           data-msg-qr-logo="{% trans 'Upload the image to use as the QR logo.' %}"
+          data-msg-issuer-logo="{% trans 'This issuer has no logos yet. Upload one or choose another QR logo.' %}"
           data-msg-segment="{% trans 'Select at least one segment to build the code.' %}"
+          data-msg-identifier="{% trans 'Choose one platform identifier: the automatic sequence or the random code.' %}"
+          data-msg-identifiers-many="{% trans 'The automatic sequence and the random code do the same job: choose one, or tick &quot;Allow several identifiers&quot;.' %}"
+          data-msg-too-long="{% trans 'The visible text is too long for a barcode.' %}"
           data-msg-file="{% trans 'Upload the document you want to certify.' %}"
           data-msg-hash-file="{% trans 'Upload the document to include its hash in the code.' %}"
+          data-msg-expiry="{% trans 'The expiry date cannot be before the issue date.' %}"
           data-msg-fix="{% trans 'Fix the following before continuing:' %}">
       {% csrf_token %}
 
@@ -53,126 +66,461 @@
         <div class="alert alert-danger">{{ form.non_field_errors }}</div>
       {% endif %}
 
-      <div class="row">
+      {% comment %}
+        El borrador del formulario vive en `sessionStorage` (el archivo no: el
+        navegador no deja restaurarlo). Se avisa al restaurarlo y se puede
+        descartar. Oculto de salida: lo muestra `code_generator_draft.js`.
+      {% endcomment %}
+      <div class="alert alert-info d-flex flex-wrap align-items-center justify-content-between gap-2" id="draftNotice" role="status" hidden>
+        <span><i class="bi bi-arrow-counterclockwise me-2" aria-hidden="true"></i>{% trans 'The draft was restored.' %}
+          <span class="small" id="draftFileNote" hidden>{% trans 'Choose the document again: the browser does not keep files.' %}</span>
+        </span>
+        <button type="button" class="btn btn-outline-secondary btn-sm" id="draftDiscard">
+          <i class="bi bi-trash me-1" aria-hidden="true"></i>{% trans 'Discard draft' %}
+        </button>
+      </div>
 
-        {% comment %} ============================================================ {% endcomment %}
-        {% comment %} ======================= LEFT: FORM ========================= {% endcomment %}
-        {% comment %} ============================================================ {% endcomment %}
-        <div class="col-xl-7">
+      <div class="d-flex flex-wrap align-items-start justify-content-between gap-3 mb-3">
+        {% comment %}
+          Indicador de progreso. Oculto de salida y lo muestra el JS: sin el,
+          no hay pasos que indicar. El paso actual lleva `aria-current` y,
+          ademas del color, un numero relleno; los hechos, una marca y el
+          texto "completed" para lectores de pantalla: el color nunca va solo.
+        {% endcomment %}
+        <nav aria-label="{% trans 'Form steps' %}" data-stepper-nav hidden
+             data-msg-current="{% trans 'current step' %}"
+             data-msg-done="{% trans 'completed' %}"
+             data-msg-todo="{% trans 'not started' %}">
+          <ol class="gea-steps">
+            <li data-step-item="reference">
+              <button type="button" class="gea-step" data-step-go="reference">
+                <span class="gea-step__n" aria-hidden="true">1</span>
+                <span class="gea-step__label">{% trans 'Reference' %}</span>
+                <span class="visually-hidden" data-step-state></span>
+              </button>
+            </li>
+            <li data-step-item="information">
+              <button type="button" class="gea-step" data-step-go="information">
+                <span class="gea-step__n" aria-hidden="true">2</span>
+                <span class="gea-step__label">{% trans 'Information' %}</span>
+                <span class="visually-hidden" data-step-state></span>
+              </button>
+            </li>
+            <li data-step-item="codes">
+              <button type="button" class="gea-step" data-step-go="codes">
+                <span class="gea-step__n" aria-hidden="true">3</span>
+                <span class="gea-step__label">{% trans 'Codes' %}</span>
+                <span class="visually-hidden" data-step-state></span>
+              </button>
+            </li>
+            <li data-step-item="document">
+              <button type="button" class="gea-step" data-step-go="document">
+                <span class="gea-step__n" aria-hidden="true">4</span>
+                <span class="gea-step__label">{% trans 'Document' %}</span>
+                <span class="visually-hidden" data-step-state></span>
+              </button>
+            </li>
+            <li data-step-item="review">
+              <button type="button" class="gea-step" data-step-go="review">
+                <span class="gea-step__n" aria-hidden="true">5</span>
+                <span class="gea-step__label">{% trans 'Layout' %}</span>
+                <span class="visually-hidden" data-step-state></span>
+              </button>
+            </li>
+          </ol>
+        </nav>
+
+        {% comment %}
+          El historial se abre en una pestana nueva: navegar a el en esta
+          dejaba el formulario a medias en el aire. Tampoco se pierde si se
+          navega igual: `code_generator_draft.js` lo guarda.
+        {% endcomment %}
+        <a class="btn btn-outline-secondary btn-sm" href="{% url 'code_gen:code_history' %}"
+           target="_blank" rel="noopener noreferrer">
+          <i class="bi bi-clock-history me-1" aria-hidden="true"></i>{% trans 'See previously generated codes' %}<i class="bi bi-box-arrow-up-right ms-1" aria-hidden="true"></i><span class="visually-hidden">{% trans '(opens in a new tab)' %}</span>
+        </a>
+      </div>
+
+      {% comment %} ======================= 1. Reference ======================= {% endcomment %}
+      <section class="card mb-4 gea-step-narrow" data-step="reference" aria-labelledby="stepTitle-reference">
+        <div class="card-header">
+          <h2 class="h6 mb-0" id="stepTitle-reference" tabindex="-1" data-step-title>
+            <i class="fa-regular fa-file-lines me-2"></i>{% trans 'Reference' %}
+          </h2>
+        </div>
+        <div class="card-body">
+          <div data-step-errors class="alert alert-danger" role="alert" tabindex="-1" hidden></div>
+
+          <div class="mb-3">
+            <label class="form-label" for="{{ form.reference.id_for_label }}">
+              {{ form.reference.label }} <span class="text-danger">*</span>
+            </label>
+            {{ form.reference|add_class:"form-control" }}
+            <div class="form-text">{% trans 'It is saved in capital letters, with the extra spaces removed.' %}</div>
+            {% for error in form.reference.errors %}
+              <div class="invalid-feedback d-block">{{ error }}</div>
+            {% endfor %}
+          </div>
+
+          <div class="mb-3">
+            <label class="form-label" for="{{ form.description.id_for_label }}">
+              {{ form.description.label }}
+            </label>
+            {{ form.description|add_class:"form-control" }}
+            {% for error in form.description.errors %}
+              <div class="invalid-feedback d-block">{{ error }}</div>
+            {% endfor %}
+          </div>
+
+          <hr>
 
           {% comment %}
-            Indicador de progreso. Oculto de salida y lo muestra el JS: sin el,
-            no hay pasos que indicar. El paso actual lleva `aria-current` y,
-            ademas del color, un numero relleno; los hechos, una marca y el
-            texto "completed" para lectores de pantalla: el color nunca va solo.
+            Lo que decide si esto es solo un codigo o un certificado entero.
+            Vive aqui porque es la casilla que hace que los pasos de
+            informacion y de documento --y el hash del documento, y la URL
+            publica de verificacion-- aparezcan o no.
           {% endcomment %}
-          <nav aria-label="{% trans 'Form steps' %}" class="mb-3" data-stepper-nav hidden
-               data-msg-current="{% trans 'current step' %}"
-               data-msg-done="{% trans 'completed' %}"
-               data-msg-todo="{% trans 'not started' %}">
-            <ol class="gea-steps">
-              <li data-step-item="identification">
-                <button type="button" class="gea-step" data-step-go="identification">
-                  <span class="gea-step__n" aria-hidden="true">1</span>
-                  <span class="gea-step__label">{% trans 'Identification' %}</span>
-                  <span class="visually-hidden" data-step-state></span>
-                </button>
-              </li>
-              <li data-step-item="symbols">
-                <button type="button" class="gea-step" data-step-go="symbols">
-                  <span class="gea-step__n" aria-hidden="true">2</span>
-                  <span class="gea-step__label">{% trans 'Symbols' %}</span>
-                  <span class="visually-hidden" data-step-state></span>
-                </button>
-              </li>
-              <li data-step-item="segments">
-                <button type="button" class="gea-step" data-step-go="segments">
-                  <span class="gea-step__n" aria-hidden="true">3</span>
-                  <span class="gea-step__label">{% trans 'Segments' %}</span>
-                  <span class="visually-hidden" data-step-state></span>
-                </button>
-              </li>
-              <li data-step-item="certification">
-                <button type="button" class="gea-step" data-step-go="certification">
-                  <span class="gea-step__n" aria-hidden="true">4</span>
-                  <span class="gea-step__label">{% trans 'Document certification' %}</span>
-                  <span class="visually-hidden" data-step-state></span>
-                </button>
-              </li>
-              <li data-step-item="positions">
-                <button type="button" class="gea-step" data-step-go="positions">
-                  <span class="gea-step__n" aria-hidden="true">5</span>
-                  <span class="gea-step__label">{% trans 'Positions on the document' %}</span>
-                  <span class="visually-hidden" data-step-state></span>
-                </button>
-              </li>
-            </ol>
-          </nav>
+          <div class="form-check form-switch mb-0">
+            {{ form.certify_document|add_class:"form-check-input" }}
+            <label class="form-check-label" for="{{ form.certify_document.id_for_label }}">
+              <strong>{{ form.certify_document.label }}</strong>
+            </label>
+            <div class="form-text">{{ form.certify_document.help_text }}</div>
+          </div>
+        </div>
+      </section>
 
-          {% comment %} -------- 1. Identification -------- {% endcomment %}
-          <section class="card mb-4" data-step="identification" aria-labelledby="stepTitle-identification">
-            <div class="card-header">
-              <h2 class="h6 mb-0" id="stepTitle-identification" tabindex="-1" data-step-title>
-                <i class="fa-regular fa-file-lines me-2"></i>{% trans 'Identification' %}
-              </h2>
-            </div>
-            <div class="card-body">
-              <div data-step-errors class="alert alert-danger" role="alert" tabindex="-1" hidden></div>
+      {% comment %}
+        ======================= 2. Information =======================
+        Solo tiene sentido si «Certificar este documento» esta marcado: sin
+        eso no hay archivo que certificar. Va antes de los codigos porque el
+        emisor elegido aqui decide que logo puede llevar el QR.
+      {% endcomment %}
+      <section class="card mb-4 gea-step-narrow" id="informationCard" data-step="information" aria-labelledby="stepTitle-information">
+        <div class="card-header">
+          <h2 class="h6 mb-0" id="stepTitle-information" tabindex="-1" data-step-title>
+            <i class="fa-solid fa-circle-info me-2"></i>{% trans 'Information' %}
+          </h2>
+        </div>
+        <div class="card-body">
+          <div data-step-errors class="alert alert-danger" role="alert" tabindex="-1" hidden></div>
 
-              <div class="mb-3">
-                <label class="form-label" for="{{ form.reference.id_for_label }}">
-                  {{ form.reference.label }} <span class="text-danger">*</span>
-                </label>
-                {{ form.reference|add_class:"form-control" }}
-                {% for error in form.reference.errors %}
-                  <div class="invalid-feedback d-block">{{ error }}</div>
-                {% endfor %}
+          {% comment %} Tipo de certificado: antes que el documento. {% endcomment %}
+          <fieldset class="mb-3">
+            <legend class="form-label">{{ form.certificate_type.label }}</legend>
+            {% for radio in form.certificate_type %}
+              <div class="form-check">
+                {{ radio.tag }}
+                <label class="form-check-label" for="{{ radio.id_for_label }}">{{ radio.choice_label }}</label>
               </div>
+            {% endfor %}
+            <div class="form-text">{{ form.certificate_type.help_text }}</div>
+            {% for error in form.certificate_type.errors %}
+              <div class="invalid-feedback d-block">{{ error }}</div>
+            {% endfor %}
+          </fieldset>
 
-              <div class="mb-3">
-                <label class="form-label" for="{{ form.description.id_for_label }}">
-                  {{ form.description.label }}
-                </label>
-                {{ form.description|add_class:"form-control" }}
-              </div>
-
-              <hr>
-
-              {% comment %}
-                Lo que decide si esto es solo un codigo o un certificado
-                entero. Vive aqui, no dentro del paso de certificacion, porque
-                es la casilla que hace que los pasos 4 y 5 -- y el hash del
-                documento, y la URL publica de verificacion -- aparezcan o no.
-                Escondida dentro de lo que ella misma revela, habia que abrir
-                el paso para encontrar el interruptor que lo abre.
-              {% endcomment %}
-              <div class="form-check form-switch mb-0">
-                {{ form.certify_document|add_class:"form-check-input" }}
-                <label class="form-check-label" for="{{ form.certify_document.id_for_label }}">
-                  <strong>{{ form.certify_document.label }}</strong>
-                </label>
-                <div class="form-text">{{ form.certify_document.help_text }}</div>
-              </div>
+          <div class="mb-3">
+            <label class="form-label" for="{{ form.source_file.id_for_label }}">
+              {{ form.source_file.label }}
+            </label>
+            <div class="input-group">
+              {{ form.source_file }}
+              <button type="button" class="btn btn-outline-secondary" id="clearSourceFile" hidden>
+                <i class="bi bi-x-lg me-1" aria-hidden="true"></i>{% trans 'Remove' %}
+              </button>
             </div>
-          </section>
+            <div class="form-text">{{ form.source_file.help_text }}</div>
+            {% for error in form.source_file.errors %}
+              <div class="invalid-feedback d-block">{{ error }}</div>
+            {% endfor %}
+          </div>
 
-          {% comment %} -------- 2. Symbols -------- {% endcomment %}
-          <section class="card mb-4" data-step="symbols" aria-labelledby="stepTitle-symbols">
-            <div class="card-header">
-              <h2 class="h6 mb-0" id="stepTitle-symbols" tabindex="-1" data-step-title>
-                <i class="fa-solid fa-qrcode me-2"></i>{% trans 'Symbols' %}
-              </h2>
-            </div>
-            <div class="card-body">
-              <div data-step-errors class="alert alert-danger" role="alert" tabindex="-1" hidden></div>
+          <div class="mb-3">
+            <label class="form-label" for="{{ form.document_title.id_for_label }}">
+              {{ form.document_title.label }}
+            </label>
+            {{ form.document_title|add_class:"form-control" }}
+            <div class="form-text">{{ form.document_title.help_text }}</div>
+            {% for error in form.document_title.errors %}
+              <div class="invalid-feedback d-block">{{ error }}</div>
+            {% endfor %}
+          </div>
 
-              {% for error in form.generate_barcode.errors %}
-                <div class="invalid-feedback d-block mb-2">{{ error }}</div>
+          <div class="row g-3 mb-3">
+            <div class="col-md-6">
+              <label class="form-label" for="{{ form.issued_at.id_for_label }}">
+                {{ form.issued_at.label }}
+              </label>
+              {{ form.issued_at }}
+              {% for error in form.issued_at.errors %}
+                <div class="invalid-feedback d-block">{{ error }}</div>
               {% endfor %}
+            </div>
 
-              <div class="row g-4">
+            <div class="col-md-6">
+              <label class="form-label" for="{{ form.expires_at.id_for_label }}">
+                {{ form.expires_at.label }}
+              </label>
+              {{ form.expires_at }}
+              <div class="form-text">{{ form.expires_at.help_text }}</div>
+              {% for error in form.expires_at.errors %}
+                <div class="invalid-feedback d-block">{{ error }}</div>
+              {% endfor %}
+            </div>
+          </div>
+
+          {% comment %}
+            El emisor cuelga del tipo «generico»: solo ahi lo pregunta el
+            servidor (y lo rechaza en otro caso).
+          {% endcomment %}
+          <div class="mb-3" id="issuerField" data-shown-when-radio="certificate_type=GENERIC">
+            <label class="form-label" for="{{ form.external_issuer.id_for_label }}">
+              {{ form.external_issuer.label }}
+            </label>
+            <div class="input-group">
+              {{ form.external_issuer }}
+              {% if can_add_issuer %}
+                <button type="button" class="btn btn-outline-primary" id="addIssuerBtn"
+                        data-bs-toggle="modal" data-bs-target="#issuerModal">
+                  <i class="bi bi-plus-lg me-1" aria-hidden="true"></i>{% trans 'Add issuer' %}
+                </button>
+              {% endif %}
+            </div>
+            <div class="form-text">{{ form.external_issuer.help_text }}</div>
+            {% for error in form.external_issuer.errors %}
+              <div class="invalid-feedback d-block">{{ error }}</div>
+            {% endfor %}
+          </div>
+
+          {% comment %}
+            Para quien se emite. Es lo unico que hace que un certificado
+            aparezca en el historial de alguien que no es operador, asi que va
+            a la vista y no escondido al final: si se olvida, el titular no
+            sabra nunca que existe.
+
+            El buscador va **encima** de las dos columnas y filtra las dos a la
+            vez: las disponibles, por el servidor (paginado); las elegidas, en
+            el navegador. Las dos listas miden lo mismo y se desplazan por
+            dentro.
+          {% endcomment %}
+          <div class="mb-1" id="holdersPicker"
+               data-search-url="{% url 'code_gen:holder_search' %}"
+               data-msg-searching="{% trans 'Searching…' %}"
+               data-msg-empty="{% trans 'No users match.' %}"
+               data-msg-none="{% trans 'Nobody selected yet.' %}"
+               data-msg-none-match="{% trans 'No selected user matches.' %}"
+               data-msg-more="{% trans 'Load more' %}"
+               data-msg-error="{% trans 'The users could not be loaded.' %}"
+               data-msg-add="{% trans 'Add' %}"
+               data-msg-remove="{% trans 'Remove' %}">
+            <span class="form-label d-block" id="holdersLabel">{{ form.holders.label }}</span>
+            {{ form.holders }}
+
+            <div class="mb-2">
+              <label class="form-label small mb-1" for="holdersSearch">{% trans 'Search users' %}</label>
+              <input type="search" class="form-control form-control-sm" id="holdersSearch"
+                     autocomplete="off" placeholder="{% trans 'Name or username' %}" />
+            </div>
+
+            <div class="row g-3">
+              <div class="col-md-6">
+                <div class="small fw-semibold mb-1" id="holdersAvailableLabel">{% trans 'Available' %}</div>
+                <ul class="list-group list-group-flush gea-picker__list" id="holdersResults"
+                    aria-labelledby="holdersAvailableLabel"></ul>
+                <div class="small text-muted" id="holdersStatus" role="status" aria-live="polite"></div>
+                <button type="button" class="btn btn-link btn-sm px-0" id="holdersMore" hidden>{% trans 'Load more' %}</button>
+              </div>
+
+              <div class="col-md-6">
+                <div class="small fw-semibold mb-1" id="holdersSelectedLabel">
+                  {% trans 'Selected' %} (<span id="holdersCount">0</span>)
+                </div>
+                <ul class="list-group list-group-flush gea-picker__list" id="holdersSelected"
+                    aria-labelledby="holdersSelectedLabel"></ul>
+              </div>
+            </div>
+
+            <div class="form-text">{{ form.holders.help_text }}</div>
+            {% for error in form.holders.errors %}
+              <div class="invalid-feedback d-block">{{ error }}</div>
+            {% endfor %}
+          </div>
+        </div>
+      </section>
+
+      {% comment %} ======================= 3. Codes ======================= {% endcomment %}
+      <section class="mb-4" id="codesStep" data-step="codes" aria-labelledby="stepTitle-codes">
+        <h2 class="h6 mb-3" id="stepTitle-codes" tabindex="-1" data-step-title>
+          <i class="fa-solid fa-qrcode me-2"></i>{% trans 'Codes' %}
+        </h2>
+        <div data-step-errors class="alert alert-danger" role="alert" tabindex="-1" hidden></div>
+
+        <div class="row g-4">
+          <div class="col-lg-7">
+
+            {% comment %}
+              Lo que forma el «texto compuesto». Solo hace falta cuando algo lo
+              va a usar de verdad: un barcode o un QR en modo «texto
+              compuesto», o certificar un documento (que siempre estampa el
+              codigo institucional). `code_generator_segments.js` esconde esta
+              seccion cuando ninguno de los tres aplica.
+            {% endcomment %}
+            <div id="composedSection" data-needs-composed>
+              <div class="card mb-4" id="identifiersCard">
+                <div class="card-header d-flex flex-wrap justify-content-between align-items-center gap-2">
+                  <span><i class="fa-solid fa-fingerprint me-2"></i>{% trans 'Unique identifiers' %}</span>
+                  <span class="small text-muted" id="identifiersSummary" role="status" aria-live="polite"></span>
+                </div>
+                <div class="card-body">
+                  <p class="small text-muted mb-3">
+                    {% trans 'What makes each code different from the rest. By default the code carries one platform identifier (the sequence or the random code), plus the document hash when you certify.' %}
+                  </p>
+
+                  {% for error in form.include_random_code.errors %}
+                    <div class="invalid-feedback d-block mb-2">{{ error }}</div>
+                  {% endfor %}
+
+                  {% comment %} -- Secuencia automatica (con iniciales opcionales) -- {% endcomment %}
+                  <div class="gea-identifier" data-identifier="sequence">
+                    <div class="d-flex flex-wrap justify-content-between align-items-start gap-2">
+                      <div class="form-check">
+                        {{ form.include_sequence|add_class:"form-check-input" }}
+                        <label class="form-check-label fw-semibold" for="{{ form.include_sequence.id_for_label }}">
+                          {{ form.include_sequence.label }}
+                        </label>
+                      </div>
+                      <span class="badge gea-identifier__state" data-identifier-state></span>
+                    </div>
+                    <div class="form-text ms-4">{{ form.include_sequence.help_text }} {% trans 'With initials it reads like ASE_00000042.' %}</div>
+
+                    <div class="ms-4 mt-2">
+                      <div class="form-check">
+                        {{ form.include_initials|add_class:"form-check-input" }}
+                        <label class="form-check-label" for="{{ form.include_initials.id_for_label }}">
+                          {{ form.include_initials.label }}
+                        </label>
+                      </div>
+                      <div class="mt-1" data-shown-when="#id_include_initials">
+                        <label class="form-label small mb-1" for="{{ form.initials.id_for_label }}">
+                          {{ form.initials.label }}
+                        </label>
+                        {{ form.initials|add_class:"form-control form-control-sm" }}
+                        <div class="form-text">{{ form.include_initials.help_text }}</div>
+                      </div>
+                    </div>
+                  </div>
+
+                  <hr class="my-3">
+
+                  {% comment %} -- Codigo aleatorio -- {% endcomment %}
+                  <div class="gea-identifier" data-identifier="random">
+                    <div class="d-flex flex-wrap justify-content-between align-items-start gap-2">
+                      <div class="form-check">
+                        {{ form.include_random_code|add_class:"form-check-input" }}
+                        <label class="form-check-label fw-semibold" for="{{ form.include_random_code.id_for_label }}">
+                          {{ form.include_random_code.label }}
+                        </label>
+                      </div>
+                      <span class="badge gea-identifier__state" data-identifier-state></span>
+                    </div>
+                    <div class="form-text ms-4">{% trans 'Letters and digits drawn at random, never repeated. It does not depend on the file.' %}</div>
+                    <div class="ms-4 mt-2" data-shown-when="#id_include_random_code">
+                      <label class="form-label small mb-1" for="{{ form.random_code_length.id_for_label }}">
+                        {{ form.random_code_length.label }}
+                      </label>
+                      {{ form.random_code_length|add_class:"form-control form-control-sm" }}
+                    </div>
+                  </div>
+
+                  <hr class="my-3">
+
+                  {% comment %}
+                    -- Hash del documento --
+                    Solo certificando: el hash sale del archivo que se sube en
+                    el paso de informacion, y sin el no hay de donde sacarlo.
+                    `code_generator_certify.js` lo esconde y descarta la casilla
+                    cuando «Certificar este documento» no esta marcada.
+                  {% endcomment %}
+                  <div class="gea-identifier" id="documentHashField" data-identifier="hash">
+                    <div class="d-flex flex-wrap justify-content-between align-items-start gap-2">
+                      <div class="form-check">
+                        {{ form.include_document_hash|add_class:"form-check-input" }}
+                        <label class="form-check-label fw-semibold" for="{{ form.include_document_hash.id_for_label }}">
+                          {{ form.include_document_hash.label }}
+                        </label>
+                      </div>
+                      <span class="badge gea-identifier__state" data-identifier-state></span>
+                    </div>
+                    <div class="form-text ms-4">{{ form.include_document_hash.help_text }}</div>
+                    <div class="ms-4 mt-2" data-shown-when="#id_include_document_hash">
+                      <label class="form-label small mb-1" for="{{ form.hash_fragment_length.id_for_label }}">
+                        {{ form.hash_fragment_length.label }}
+                      </label>
+                      {{ form.hash_fragment_length|add_class:"form-control form-control-sm" }}
+                    </div>
+                    {% for error in form.include_document_hash.errors %}
+                      <div class="invalid-feedback d-block">{{ error }}</div>
+                    {% endfor %}
+                  </div>
+
+                  <hr class="my-3">
+
+                  <div class="form-check form-switch" id="hashAndRandomField">
+                    {{ form.allow_hash_and_random|add_class:"form-check-input" }}
+                    <label class="form-check-label" for="{{ form.allow_hash_and_random.id_for_label }}">
+                      <strong>{{ form.allow_hash_and_random.label }}</strong>
+                    </label>
+                    <div class="form-text">{{ form.allow_hash_and_random.help_text }}</div>
+                  </div>
+                </div>
+              </div>
+
+              <div class="card mb-4" id="codeSegmentsCard">
+                <div class="card-header">
+                  <i class="fa-solid fa-list-check me-2"></i>{% trans 'Other segments' %}
+                </div>
+                <div class="card-body">
+                  <p class="small text-muted">
+                    {% trans 'The selected segments form the composed text, joined in this order:' %}
+                    <code>NIT &nbsp; {% trans 'initials' %}_{% trans 'sequence' %} &nbsp; HASH &nbsp; DDMMYYYY &nbsp; {% trans 'random code' %}</code>
+                  </p>
+
+                  <div class="row g-3">
+                    <div class="col-md-6">
+                      <div class="form-check">
+                        {{ form.include_nit|add_class:"form-check-input" }}
+                        <label class="form-check-label" for="{{ form.include_nit.id_for_label }}">
+                          {{ form.include_nit.label }}
+                        </label>
+                        <div class="form-text">{{ form.include_nit.help_text }}</div>
+                      </div>
+                    </div>
+
+                    <div class="col-md-6">
+                      <div class="form-check">
+                        {{ form.include_date|add_class:"form-check-input" }}
+                        <label class="form-check-label" for="{{ form.include_date.id_for_label }}">
+                          {{ form.include_date.label }}
+                        </label>
+                      </div>
+                    </div>
+                  </div>
+                </div>
+              </div>
+            </div>
+
+            <div class="card mb-4" id="symbolsCard">
+              <div class="card-header">
+                <i class="fa-solid fa-qrcode me-2"></i>{% trans 'Symbols' %}
+              </div>
+              <div class="card-body">
+                {% for error in form.generate_barcode.errors %}
+                  <div class="invalid-feedback d-block mb-2">{{ error }}</div>
+                {% endfor %}
+
                 {% comment %} ---------- Barcode ---------- {% endcomment %}
-                <div class="col-md-6">
+                <div class="mb-4">
                   <div class="form-check">
                     {{ form.generate_barcode|add_class:"form-check-input" }}
                     <label class="form-check-label fw-semibold" for="{{ form.generate_barcode.id_for_label }}">
@@ -213,7 +561,7 @@
                 </div>
 
                 {% comment %} ---------- QR ---------- {% endcomment %}
-                <div class="col-md-6">
+                <div>
                   <div class="form-check">
                     {{ form.generate_qr|add_class:"form-check-input" }}
                     <label class="form-check-label fw-semibold" for="{{ form.generate_qr.id_for_label }}">
@@ -249,16 +597,57 @@
 
                     {% comment %}
                       El favicon de GEA sigue siendo el logo por defecto de
-                      todo QR, pero ya no es obligatorio: se puede apagar o
-                      cambiar por una imagen propia.
+                      todo QR, pero ya no es obligatorio: se puede apagar,
+                      cambiar por una imagen propia o --con un emisor elegido
+                      en el paso de informacion-- usar uno de sus logos.
                     {% endcomment %}
-                    <fieldset class="mt-3">
+                    <fieldset class="mt-3" id="qrLogoFieldset">
                       <legend class="form-label small mb-1">{% trans 'QR logo' %}</legend>
                       {% for radio in form.qr_logo_mode %}
-                        <div class="form-check">
+                        <div class="form-check" {% if radio.data.value == 'ISSUER' %}id="issuerLogoOption" data-issuer-logo-option{% endif %}>
                           {{ radio.tag }}
                           <label class="form-check-label" for="{{ radio.id_for_label }}">{{ radio.choice_label }}</label>
                         </div>
+
+                        {% if radio.data.value == 'ISSUER' %}
+                          <div class="ms-4 mt-1 mb-2" id="issuerLogoBlock" data-shown-when-radio="qr_logo_mode=ISSUER"
+                               data-logos-url="{% url 'code_gen:issuer_logos' slug='__slug__' %}"
+                               data-default-url="{% url 'code_gen:issuer_logo_default' slug='__slug__' pk='00000000-0000-0000-0000-000000000000' %}"
+                               data-max="{{ max_issuer_logos }}"
+                               data-can-upload="{% if can_upload_issuer_logo %}1{% else %}0{% endif %}"
+                               data-msg-loading="{% trans 'Loading logos…' %}"
+                               data-msg-none="{% trans 'This issuer has no logos yet.' %}"
+                               data-msg-error="{% trans 'The logos could not be loaded.' %}"
+                               data-msg-upload-error="{% trans 'The logo could not be uploaded.' %}"
+                               data-msg-pick-file="{% trans 'Choose an image first.' %}"
+                               data-msg-full="{% trans 'This issuer already has the maximum number of logos.' %}"
+                               data-msg-default="{% trans 'default' %}"
+                               data-msg-last="{% trans 'last uploaded' %}"
+                               data-msg-count="{% trans '{n} of {max} logos' %}"
+                               data-msg-logo="{% trans 'Logo' %}">
+                            {{ form.qr_logo_issuer_logo }}
+                            <div class="d-flex flex-wrap gap-2" id="issuerLogoList" role="radiogroup"
+                                 aria-label="{% trans 'Logos of the issuer' %}"></div>
+                            <div class="small text-muted mt-1" id="issuerLogoStatus" role="status" aria-live="polite"></div>
+
+                            {% if can_upload_issuer_logo %}
+                              <div class="d-flex flex-wrap gap-2 align-items-center mt-2">
+                                <input type="file" class="form-control form-control-sm gea-logo-file" id="issuerLogoFile"
+                                       accept="image/png,image/jpeg,image/webp,image/gif"
+                                       aria-label="{% trans 'New logo image' %}" />
+                                <button type="button" class="btn btn-outline-primary btn-sm" id="issuerLogoUpload">
+                                  <i class="bi bi-upload me-1" aria-hidden="true"></i>{% trans 'Upload logo' %}
+                                </button>
+                                <button type="button" class="btn btn-outline-secondary btn-sm" id="issuerLogoMakeDefault">
+                                  <i class="bi bi-star me-1" aria-hidden="true"></i>{% trans 'Make default' %}
+                                </button>
+                              </div>
+                            {% endif %}
+                            {% for error in form.qr_logo_issuer_logo.errors %}
+                              <div class="invalid-feedback d-block">{{ error }}</div>
+                            {% endfor %}
+                          </div>
+                        {% endif %}
 
                         {% if radio.data.value == 'CUSTOM' %}
                           <div class="ms-4 mt-1 mb-2" id="qrLogoImageField" data-shown-when-radio="qr_logo_mode=CUSTOM">
@@ -273,404 +662,205 @@
                           </div>
                         {% endif %}
                       {% endfor %}
+                      {% for error in form.qr_logo_mode.errors %}
+                        <div class="invalid-feedback d-block">{{ error }}</div>
+                      {% endfor %}
                     </fieldset>
                   </div>
                 </div>
               </div>
             </div>
-          </section>
-
-          {% comment %}
-            -------- 3. Segments --------
-            Lo que forma el "texto compuesto". Solo hace falta cuando algo lo
-            va a usar de verdad: un barcode o un QR en modo "Composed text", o
-            certificar un documento (que siempre estampa el codigo
-            institucional). `code_generator_segments.js` quita el paso entero
-            cuando ninguno de los tres aplica.
-          {% endcomment %}
-          <section class="card mb-4" id="codeSegmentsCard" data-step="segments" aria-labelledby="stepTitle-segments">
-            <div class="card-header">
-              <h2 class="h6 mb-0" id="stepTitle-segments" tabindex="-1" data-step-title>
-                <i class="fa-solid fa-list-check me-2"></i>{% trans 'Segments' %}
-              </h2>
-            </div>
-            <div class="card-body">
-              <div data-step-errors class="alert alert-danger" role="alert" tabindex="-1" hidden></div>
-
-              <p class="small text-muted">
-                {% trans 'The selected segments form the composed text, joined in this order:' %}
-                <code>NIT &nbsp; {% trans 'initials' %} &nbsp; {% trans 'sequence' %} &nbsp; HASH &nbsp; DDMMYYYY &nbsp; {% trans 'random code' %}</code>
-              </p>
-
-              <div class="row g-3">
-                <div class="col-md-6">
-                  <div class="form-check">
-                    {{ form.include_nit|add_class:"form-check-input" }}
-                    <label class="form-check-label" for="{{ form.include_nit.id_for_label }}">
-                      {{ form.include_nit.label }}
-                    </label>
-                    <div class="form-text">{{ form.include_nit.help_text }}</div>
-                  </div>
-                </div>
-
-                <div class="col-md-6">
-                  <div class="form-check">
-                    {{ form.include_date|add_class:"form-check-input" }}
-                    <label class="form-check-label" for="{{ form.include_date.id_for_label }}">
-                      {{ form.include_date.label }}
-                    </label>
-                  </div>
-                </div>
-
-                {% comment %} Las iniciales y la secuencia son dos opciones, una al lado de la otra. {% endcomment %}
-                <div class="col-md-6">
-                  <div class="form-check">
-                    {{ form.include_initials|add_class:"form-check-input" }}
-                    <label class="form-check-label" for="{{ form.include_initials.id_for_label }}">
-                      {{ form.include_initials.label }}
-                    </label>
-                    <div class="form-text">{{ form.include_initials.help_text }}</div>
-                  </div>
-                  <div class="mt-2" data-shown-when="#id_include_initials">
-                    <label class="form-label small mb-1" for="{{ form.initials.id_for_label }}">
-                      {{ form.initials.label }}
-                    </label>
-                    {{ form.initials|add_class:"form-control form-control-sm" }}
-                  </div>
-                </div>
-
-                <div class="col-md-6">
-                  <div class="form-check">
-                    {{ form.include_sequence|add_class:"form-check-input" }}
-                    <label class="form-check-label" for="{{ form.include_sequence.id_for_label }}">
-                      {{ form.include_sequence.label }}
-                    </label>
-                    <div class="form-text">{{ form.include_sequence.help_text }}</div>
-                  </div>
-                </div>
-
-                <div class="col-12"><hr class="my-0"></div>
-
-                <div class="col-md-6" id="documentHashField">
-                  {% comment %}
-                    Solo tiene sentido certificando: el hash sale del archivo
-                    que se sube en el paso de certificacion, y sin el no hay
-                    de donde sacarlo. `code_generator_certify.js` la esconde y
-                    descarta la casilla cuando "Certificar documento" no
-                    esta marcada.
-                  {% endcomment %}
-                  <div class="form-check">
-                    {{ form.include_document_hash|add_class:"form-check-input" }}
-                    <label class="form-check-label" for="{{ form.include_document_hash.id_for_label }}">
-                      {{ form.include_document_hash.label }}
-                    </label>
-                    <div class="form-text">{{ form.include_document_hash.help_text }}</div>
-                  </div>
-                  <div class="mt-2" data-shown-when="#id_include_document_hash">
-                    <label class="form-label small mb-1" for="{{ form.hash_fragment_length.id_for_label }}">
-                      {{ form.hash_fragment_length.label }}
-                    </label>
-                    {{ form.hash_fragment_length|add_class:"form-control form-control-sm" }}
-                  </div>
-                </div>
-
-                <div class="col-md-6">
-                  <div class="form-check">
-                    {{ form.include_random_code|add_class:"form-check-input" }}
-                    <label class="form-check-label" for="{{ form.include_random_code.id_for_label }}">
-                      {{ form.include_random_code.label }}
-                    </label>
-                  </div>
-                  <div class="mt-2" data-shown-when="#id_include_random_code">
-                    <label class="form-label small mb-1" for="{{ form.random_code_length.id_for_label }}">
-                      {{ form.random_code_length.label }}
-                    </label>
-                    {{ form.random_code_length|add_class:"form-control form-control-sm" }}
-                  </div>
-                  {% for error in form.include_random_code.errors %}
-                    <div class="invalid-feedback d-block">{{ error }}</div>
-                  {% endfor %}
-                </div>
-
-                <div class="col-12" id="hashAndRandomField">
-                  <div class="form-check">
-                    {{ form.allow_hash_and_random|add_class:"form-check-input" }}
-                    <label class="form-check-label" for="{{ form.allow_hash_and_random.id_for_label }}">
-                      {{ form.allow_hash_and_random.label }}
-                    </label>
-                    <div class="form-text">{{ form.allow_hash_and_random.help_text }}</div>
-                  </div>
-                </div>
-              </div>
-            </div>
-          </section>
-
-          {% comment %}
-            -------- 4. Document certification --------
-            Solo tiene sentido si "Certificar documento" esta marcada, en
-            Identificacion: sin eso no hay archivo que certificar. El JS quita
-            el paso cuando no lo esta, y lo vuelve a poner -- con lo que ya se
-            hubiera escrito -- si el formulario vuelve con un error y la
-            casilla seguia marcada.
-          {% endcomment %}
-          <section class="card mb-4" id="certificationCard" data-step="certification" aria-labelledby="stepTitle-certification">
-            <div class="card-header">
-              <h2 class="h6 mb-0" id="stepTitle-certification" tabindex="-1" data-step-title>
-                <i class="fa-solid fa-shield-halved me-2"></i>{% trans 'Document certification' %}
-              </h2>
-            </div>
-            <div class="card-body">
-              <div data-step-errors class="alert alert-danger" role="alert" tabindex="-1" hidden></div>
-
-              <div class="mb-3">
-                <label class="form-label" for="{{ form.source_file.id_for_label }}">
-                  {{ form.source_file.label }}
-                </label>
-                <div class="input-group">
-                  {{ form.source_file }}
-                  <button type="button" class="btn btn-outline-secondary" id="clearSourceFile" hidden>
-                    <i class="bi bi-x-lg me-1" aria-hidden="true"></i>{% trans 'Remove' %}
-                  </button>
-                </div>
-                <div class="form-text">{{ form.source_file.help_text }}</div>
-                {% for error in form.source_file.errors %}
-                  <div class="invalid-feedback d-block">{{ error }}</div>
-                {% endfor %}
-              </div>
-
-              <div class="mb-3">
-                <label class="form-label" for="{{ form.document_title.id_for_label }}">
-                  {{ form.document_title.label }}
-                </label>
-                {{ form.document_title|add_class:"form-control" }}
-                <div class="form-text">{{ form.document_title.help_text }}</div>
-                {% for error in form.document_title.errors %}
-                  <div class="invalid-feedback d-block">{{ error }}</div>
-                {% endfor %}
-              </div>
-
-              <fieldset class="mb-3">
-                <legend class="form-label">{{ form.certificate_type.label }}</legend>
-                {% for radio in form.certificate_type %}
-                  <div class="form-check">
-                    {{ radio.tag }}
-                    <label class="form-check-label" for="{{ radio.id_for_label }}">{{ radio.choice_label }}</label>
-                  </div>
-
-                  {% if radio.data.value == 'GENERIC' %}
-                    {% comment %}
-                      El emisor cuelga del tipo "generico": solo ahi lo
-                      pregunta el servidor (y lo rechaza en otro caso).
-                    {% endcomment %}
-                    <div class="ms-4 mt-1 mb-2" id="issuerField" data-shown-when-radio="certificate_type=GENERIC">
-                      <label class="form-label small mb-1" for="{{ form.external_issuer.id_for_label }}">
-                        {{ form.external_issuer.label }}
-                      </label>
-                      <div class="input-group">
-                        {{ form.external_issuer }}
-                        {% if can_add_issuer %}
-                          <button type="button" class="btn btn-outline-primary" id="addIssuerBtn"
-                                  data-bs-toggle="modal" data-bs-target="#issuerModal">
-                            <i class="bi bi-plus-lg me-1" aria-hidden="true"></i>{% trans 'Add issuer' %}
-                          </button>
-                        {% endif %}
-                      </div>
-                      <div class="form-text">{{ form.external_issuer.help_text }}</div>
-                      {% for error in form.external_issuer.errors %}
-                        <div class="invalid-feedback d-block">{{ error }}</div>
-                      {% endfor %}
-                    </div>
-                  {% endif %}
-                {% endfor %}
-                <div class="form-text">{{ form.certificate_type.help_text }}</div>
-              </fieldset>
-
-              {% comment %}
-                Para quien se emite. Es lo unico que hace que un certificado
-                aparezca en el historial de alguien que no es operador, asi que
-                va a la vista y no escondido al final: si se olvida, el titular
-                no sabra nunca que existe.
-              {% endcomment %}
-              <div class="mb-3" id="holdersPicker"
-                   data-search-url="{% url 'code_gen:holder_search' %}"
-                   data-msg-searching="{% trans 'Searching…' %}"
-                   data-msg-empty="{% trans 'No users match.' %}"
-                   data-msg-none="{% trans 'Nobody selected yet.' %}"
-                   data-msg-more="{% trans 'Load more' %}"
-                   data-msg-error="{% trans 'The users could not be loaded.' %}"
-                   data-msg-add="{% trans 'Add' %}"
-                   data-msg-remove="{% trans 'Remove' %}">
-                <span class="form-label d-block" id="holdersLabel">{{ form.holders.label }}</span>
-                {{ form.holders }}
-
-                <div class="row g-3">
-                  <div class="col-md-6">
-                    <label class="form-label small mb-1" for="holdersSearch">{% trans 'Search users' %}</label>
-                    <input type="search" class="form-control form-control-sm" id="holdersSearch"
-                           autocomplete="off" placeholder="{% trans 'Name or username' %}" />
-                    <ul class="list-group list-group-flush gea-picker__list mt-2" id="holdersResults"
-                        aria-label="{% trans 'Search results' %}"></ul>
-                    <div class="small text-muted" id="holdersStatus" role="status" aria-live="polite"></div>
-                    <button type="button" class="btn btn-link btn-sm px-0" id="holdersMore" hidden>{% trans 'Load more' %}</button>
-                  </div>
-
-                  <div class="col-md-6">
-                    <div class="small fw-semibold mb-1">
-                      {% trans 'Selected' %} (<span id="holdersCount">0</span>)
-                    </div>
-                    <ul class="list-group list-group-flush gea-picker__list" id="holdersSelected"
-                        aria-label="{% trans 'Selected users' %}"></ul>
-                  </div>
-                </div>
-
-                <div class="form-text">{{ form.holders.help_text }}</div>
-                {% for error in form.holders.errors %}
-                  <div class="invalid-feedback d-block">{{ error }}</div>
-                {% endfor %}
-              </div>
-
-              <div class="row g-3">
-                <div class="col-md-6">
-                  <label class="form-label" for="{{ form.issued_at.id_for_label }}">
-                    {{ form.issued_at.label }}
-                  </label>
-                  {{ form.issued_at }}
-                </div>
-
-                <div class="col-md-6">
-                  <label class="form-label" for="{{ form.expires_at.id_for_label }}">
-                    {{ form.expires_at.label }}
-                  </label>
-                  {{ form.expires_at }}
-                </div>
-              </div>
-            </div>
-          </section>
-
-          {% comment %}
-            -------- 5. Positions on the document --------
-            Donde se estampan los codigos: la disposicion y su vista previa
-            sobre el propio PDF. Es el banco de trabajo de siempre, movido al
-            ultimo paso.
-          {% endcomment %}
-          <section class="mb-4" id="positionsStep" data-step="positions" aria-labelledby="stepTitle-positions">
-            <h2 class="h6 mb-3" id="stepTitle-positions" tabindex="-1" data-step-title>
-              <i class="fa-solid fa-crop-simple me-2"></i>{% trans 'Positions on the document' %}
-            </h2>
-            <div data-step-errors class="alert alert-danger" role="alert" tabindex="-1" hidden></div>
-
-            <div class="card mb-4">
-              <div class="card-body">
-                <label class="form-label" for="{{ form.stamp_layout.id_for_label }}">
-                  {{ form.stamp_layout.label }}
-                </label>
-                {{ form.stamp_layout }}
-                <div class="form-text">
-                  {% trans 'Defines where the QR and the barcode are placed inside the PDF. Edit it below, over the document itself.' %}
-                  <a href="{% url 'code_gen:layout_list' %}" target="_blank" rel="noopener noreferrer">
-                    {% trans 'Manage layouts' %}
-                  </a>
-                </div>
-              </div>
-            </div>
-
-            {% comment %} Banco de trabajo de la disposicion {% endcomment %}
-            {% include 'dashboard/pages/documents/code_gen/partials/_layout_workspace.html' %}
-          </section>
-
-          {% comment %} -------- Navegacion entre pasos -------- {% endcomment %}
-          <div class="d-flex flex-wrap justify-content-between gap-2 mb-4" data-stepper-controls>
-            <button type="button" class="btn btn-outline-secondary" data-step-prev hidden>
-              <i class="bi bi-chevron-left me-1" aria-hidden="true"></i>{% trans 'Previous' %}
-            </button>
-            <button type="button" class="btn btn-primary ms-auto" data-step-next hidden>
-              {% trans 'Next' %}<i class="bi bi-chevron-right ms-1" aria-hidden="true"></i>
-            </button>
-            <button type="submit" class="btn btn-primary btn-lg flex-grow-1" data-step-submit
-                    data-loading-text="{% trans 'Generating…' %}">
-              {% trans 'Generate' %} <i class="bi bi-upc-scan ms-1"></i>
-            </button>
           </div>
-        </div>
 
-        {% comment %} ============================================================ {% endcomment %}
-        {% comment %} ====================== RIGHT: PREVIEW ====================== {% endcomment %}
-        {% comment %} ============================================================ {% endcomment %}
-        <div class="col-xl-5">
           {% comment %}
-            "Preview" y "Result" se desplazan juntos con la pagina como
-            cualquier otra tarjeta -- eso es lo que hace `sticky-top` por su
-            cuenta, sin nada mas: no se fijan arriba desde el principio,
-            solo dejan de subir cuando su borde llegaria a menos de `top` del
-            viewport.
+            Vista previa, siempre visible en este paso y sin depender de
+            «Certificar este documento». `code_generator_live_preview.js` la
+            actualiza segun se configura: el codigo de barras con su texto
+            legible y su longitud, el QR con su contenido textual, los
+            segmentos que lo componen y el logo elegido.
 
             `top` no puede ser un simple 1rem: el body de este layout lleva
-            `nav-fixed` (`dashboard_layout_base.html`), que vuelve fija
-            `.topnav` -- 3.625rem de alto, `z-index: 1039` -- por encima de
-            cualquier tarjeta (`.sticky-top` de este proyecto usa
-            `z-index: 1020`). Con solo 1rem de hueco, en cuanto la tarjeta se
-            queda fija su cabecera ("Vista previa") queda tapada por esa
-            barra: el titulo se veia cortado. El hueco tiene que cubrir esa
-            barra entera y dejar ademas el mismo respiro visual de 1rem.
+            `nav-fixed`, que vuelve fija `.topnav` -- 3.625rem de alto -- por
+            encima de cualquier tarjeta. El hueco tiene que cubrir esa barra
+            entera y dejar ademas el mismo respiro visual de 1rem.
           {% endcomment %}
-          <div class="sticky-top" style="top: calc(3.625rem + 1rem);">
-            {% comment %}
-              -------- Preview --------
-              Siempre visible, independiente de "Certificar documento".
-              `code_generator_live_preview.js` actualiza estos tres bloques
-              segun se configura el codigo: el codigo de barras con su texto
-              legible debajo, el texto exacto que lleva, y el QR.
-            {% endcomment %}
-            <div class="card mb-4" id="symbolPreviewCard"
-                 data-symbols-url="{% url 'code_gen:preview_symbols' %}"
-                 data-company-nit="{{ company_nit }}"
-                 data-sequence-pad="{{ sequence_pad }}">
-              <div class="card-header">
-                <i class="fa-solid fa-eye me-2"></i>{% trans 'Preview' %}
-              </div>
-              <div class="card-body">
-                <div class="mb-3" id="barcodePreviewWrap">
-                  <div class="small text-muted mb-1">{% trans 'Barcode' %}</div>
-                  <div class="gea-barcode-preview text-center">
-                    <img id="barcodePreviewImg" class="img-fluid" alt=""
-                         src="{{ barcode_preview_src }}" />
-                    <div class="gea-barcode-preview__caption" id="barcodePreviewCaption" aria-hidden="true"></div>
+          <div class="col-lg-5">
+            <div class="sticky-top" style="top: calc(3.625rem + 1rem);">
+              <div class="card mb-4" id="symbolPreviewCard"
+                   data-symbols-url="{% url 'code_gen:preview_symbols' %}"
+                   data-company-nit="{{ company_nit }}"
+                   data-sequence-pad="{{ sequence_pad }}"
+                   data-barcode-max="{{ barcode_max_length }}"
+                   data-barcode-recommended="{{ barcode_recommended_length }}"
+                   data-verification-url="{{ verification_url_template }}"
+                   data-msg-id-placeholder="{% trans '‹document id›' %}"
+                   data-msg-over="{% trans 'Too long: a barcode accepts at most {max} characters.' %}"
+                   data-msg-wide="{% trans 'Above {rec} characters the symbol gets very wide and is harder to scan.' %}"
+                   data-msg-seg-nit="{% trans 'NIT' %}"
+                   data-msg-seg-initials="{% trans 'Initials' %}"
+                   data-msg-seg-sequence="{% trans 'Automatic sequence' %}"
+                   data-msg-seg-hash="{% trans 'Document hash' %}"
+                   data-msg-seg-date="{% trans 'Date' %}"
+                   data-msg-seg-random="{% trans 'Random code' %}"
+                   data-msg-seg-url="{% trans 'Public verification URL' %}"
+                   data-msg-seg-custom="{% trans 'Custom content' %}"
+                   data-msg-dynamic="{% trans 'reserved when generating' %}"
+                   data-msg-from-file="{% trans 'taken from the file' %}"
+                   data-msg-fixed="{% trans 'fixed' %}"
+                   data-msg-logo-gea="{% trans 'GEA institutional logo' %}"
+                   data-msg-logo-none="{% trans 'No logo' %}"
+                   data-msg-logo-custom="{% trans 'Custom image' %}"
+                   data-msg-logo-issuer="{% trans 'Issuer institutional logo' %}"
+                   data-msg-no-qr="{% trans 'The QR code is off.' %}">
+                <div class="card-header">
+                  <i class="fa-solid fa-eye me-2"></i>{% trans 'Preview' %}
+                </div>
+                <div class="card-body">
+                  <div class="mb-3" id="barcodePreviewWrap">
+                    <div class="small text-muted mb-1">{% trans 'Barcode' %}</div>
+                    <div class="gea-barcode-preview text-center">
+                      <img id="barcodePreviewImg" class="img-fluid" alt=""
+                           src="{{ barcode_preview_src }}" />
+                      <div class="gea-barcode-preview__caption" id="barcodePreviewCaption" aria-hidden="true"></div>
+                    </div>
                   </div>
-                </div>
 
-                <div class="mb-3" id="visibleTextWrap">
-                  <div class="small text-muted mb-1">{% trans 'Visible text' %}</div>
-                  <code class="gea-visible-text d-block" id="visibleTextPreview"></code>
-                </div>
+                  <div class="mb-3" id="visibleTextWrap">
+                    <div class="d-flex justify-content-between align-items-baseline gap-2 mb-1">
+                      <span class="small text-muted">{% trans 'Visible text' %}</span>
+                      <span class="small" id="visibleTextCount" role="status" aria-live="polite"></span>
+                    </div>
+                    <code class="gea-visible-text d-block" id="visibleTextPreview"></code>
+                    <div class="small mt-1" id="visibleTextNote"></div>
+                  </div>
 
-                <div class="text-center" id="qrPreviewWrap">
-                  <div class="small text-muted mb-1 text-start">{% trans 'QR code' %}</div>
-                  <img id="qrPreviewImg" class="img-fluid" alt=""
-                       style="max-height: 160px;"
-                       src="{{ qr_preview_src }}" />
-                </div>
-              </div>
-            </div>
+                  <div id="qrPreviewWrap">
+                    <div class="small text-muted mb-1">{% trans 'QR code' %}</div>
+                    <div class="text-center">
+                      <div class="gea-qr-preview">
+                        <img id="qrPreviewImg" class="img-fluid" alt=""
+                             src="{{ qr_preview_src }}" />
+                        {% comment %}
+                          Imagen propia aun sin subir: el servidor no la
+                          tiene, asi que se superpone aqui, con el mismo
+                          tamano (un quinto) y centrada, como la pone
+                          `render_qr_png`.
+                        {% endcomment %}
+                        <img id="qrLogoOverlay" class="gea-qr-preview__logo" alt="" hidden />
+                      </div>
+                    </div>
 
-            <div class="card mb-4">
-              <div class="card-header">
-                <i class="fa-solid fa-square-poll-horizontal me-2"></i>{% trans 'Result' %}
-              </div>
-              <div class="card-body">
-                <p class="text-muted">
-                  {% trans 'After pressing Generate you land on the permanent page of the issued code, with its symbols and downloads. It stays available: you can close this tab and come back to it later.' %}
-                </p>
+                    <div class="small text-muted mt-2">{% trans 'It encodes' %}</div>
+                    <code class="gea-visible-text d-block" id="qrContentText"></code>
 
-                <div class="d-grid">
-                  <a class="btn btn-outline-secondary btn-sm" href="{% url 'code_gen:code_history' %}">
-                    <i class="bi bi-clock-history"></i>
-                    {% trans 'See previously generated codes' %}
-                  </a>
+                    <div class="small text-muted mt-2">{% trans 'Made of' %}</div>
+                    <ul class="list-unstyled small mb-2 gea-segment-list" id="qrSegmentsList"></ul>
+
+                    <div class="small"><span class="text-muted">{% trans 'Logo' %}:</span> <span id="qrLogoLabel"></span></div>
+                  </div>
                 </div>
               </div>
             </div>
           </div>
         </div>
+      </section>
+
+      {% comment %}
+        ======================= 4. Document =======================
+        Donde se estampan los codigos: la disposicion y su vista previa sobre el
+        propio PDF, con una cuadricula opcional en puntos PostScript. Solo
+        certificando: sin archivo no hay sobre que colocar nada.
+      {% endcomment %}
+      <section class="mb-4" id="positionsStep" data-step="document" aria-labelledby="stepTitle-document">
+        <h2 class="h6 mb-3" id="stepTitle-document" tabindex="-1" data-step-title>
+          <i class="fa-solid fa-crop-simple me-2"></i>{% trans 'Document' %}
+        </h2>
+        <div data-step-errors class="alert alert-danger" role="alert" tabindex="-1" hidden></div>
+
+        <div class="card mb-4">
+          <div class="card-body">
+            <label class="form-label" for="{{ form.stamp_layout.id_for_label }}">
+              {{ form.stamp_layout.label }}
+            </label>
+            {{ form.stamp_layout }}
+            <div class="form-text">
+              {% trans 'Defines where the QR and the barcode are placed inside the PDF. Edit it below, over the document itself.' %}
+              <a href="{% url 'code_gen:layout_list' %}" target="_blank" rel="noopener noreferrer">
+                {% trans 'Manage layouts' %}
+              </a>
+            </div>
+          </div>
+        </div>
+
+        {% comment %} Banco de trabajo de la disposicion {% endcomment %}
+        {% include 'dashboard/pages/documents/code_gen/partials/_layout_workspace.html' %}
+      </section>
+
+      {% comment %}
+        ======================= 5. Layout (review) =======================
+        Resumen de solo lectura de todo lo elegido. Cada bloque enlaza a su
+        paso para editarlo, y aqui esta el boton de generar. Lo pinta
+        `code_generator_review.js` leyendo el propio formulario: no hay una
+        segunda fuente de verdad que pueda divergir de lo que se envia.
+      {% endcomment %}
+      <section class="card mb-4 gea-step-narrow" id="reviewStep" data-step="review" aria-labelledby="stepTitle-review">
+        <div class="card-header">
+          <h2 class="h6 mb-0" id="stepTitle-review" tabindex="-1" data-step-title>
+            <i class="fa-solid fa-clipboard-check me-2"></i>{% trans 'Layout' %}
+          </h2>
+        </div>
+        <div class="card-body">
+          <div data-step-errors class="alert alert-danger" role="alert" tabindex="-1" hidden></div>
+
+          <p class="text-muted small">
+            {% trans 'Review everything before generating. Each block has a link to the step where you can change it.' %}
+          </p>
+
+          <div id="reviewRoot"
+               data-msg-edit="{% trans 'Edit' %}"
+               data-msg-none="{% trans 'Not set' %}"
+               data-msg-yes="{% trans 'Yes' %}"
+               data-msg-no="{% trans 'No' %}"
+               data-msg-reference="{% trans 'Reference' %}"
+               data-msg-description="{% trans 'Description' %}"
+               data-msg-certify="{% trans 'Certify this document' %}"
+               data-msg-information="{% trans 'Information' %}"
+               data-msg-type="{% trans 'Certificate type' %}"
+               data-msg-file="{% trans 'Document' %}"
+               data-msg-title="{% trans 'Document title' %}"
+               data-msg-issued="{% trans 'Issue date' %}"
+               data-msg-expires="{% trans 'Expiry date' %}"
+               data-msg-issuer="{% trans 'External issuer' %}"
+               data-msg-holders="{% trans 'Issued for (holders)' %}"
+               data-msg-codes="{% trans 'Codes' %}"
+               data-msg-identifiers="{% trans 'Unique identifiers' %}"
+               data-msg-barcode="{% trans 'Barcode' %}"
+               data-msg-visible="{% trans 'Visible text' %}"
+               data-msg-qr="{% trans 'QR code' %}"
+               data-msg-qr-encodes="{% trans 'The QR encodes' %}"
+               data-msg-qr-logo="{% trans 'QR logo' %}"
+               data-msg-document="{% trans 'Document' %}"
+               data-msg-layout="{% trans 'Stamp layout' %}"
+               data-msg-default-layout="{% trans 'Default layout' %}"
+               data-msg-placements="{% trans 'Placements' %}"
+               data-msg-no-placements="{% trans 'No placements: the layout chosen above is used.' %}"
+               data-msg-off="{% trans 'Off' %}"
+               data-msg-count="{% trans 'characters' %}"></div>
+        </div>
+      </section>
+
+      {% comment %} -------- Navegacion entre pasos -------- {% endcomment %}
+      <div class="d-flex flex-wrap justify-content-between gap-2 mb-4" data-stepper-controls>
+        <button type="button" class="btn btn-outline-secondary" data-step-prev hidden>
+          <i class="bi bi-chevron-left me-1" aria-hidden="true"></i>{% trans 'Previous' %}
+        </button>
+        <button type="button" class="btn btn-primary ms-auto" data-step-next hidden>
+          {% trans 'Next' %}<i class="bi bi-chevron-right ms-1" aria-hidden="true"></i>
+        </button>
+        <button type="submit" class="btn btn-primary btn-lg flex-grow-1" data-step-submit
+                data-loading-text="{% trans 'Generating…' %}">
+          {% trans 'Generate' %} <i class="bi bi-upc-scan ms-1"></i>
+        </button>
       </div>
     </form>
 
@@ -746,12 +936,17 @@
       }
     };
   </script>
+  <script src="{% static 'js/code_generator_text.js' %}"></script>
   <script src="{% static 'js/stamp_preview.js' %}"></script>
   <script src="{% static 'js/layout_workspace.js' %}"></script>
   <script src="{% static 'js/code_generator_certify.js' %}"></script>
   <script src="{% static 'js/code_generator_segments.js' %}"></script>
   <script src="{% static 'js/code_generator_certification.js' %}"></script>
+  <script src="{% static 'js/code_generator_dates.js' %}"></script>
   <script src="{% static 'js/code_generator_holders.js' %}"></script>
   <script src="{% static 'js/code_generator_live_preview.js' %}"></script>
+  <script src="{% static 'js/code_generator_logos.js' %}"></script>
+  <script src="{% static 'js/code_generator_review.js' %}"></script>
   <script src="{% static 'js/code_generator_stepper.js' %}"></script>
+  <script src="{% static 'js/code_generator_draft.js' %}"></script>
 {% endblock body_custom_js %}

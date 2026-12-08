@@ -23,7 +23,8 @@ from .services.usb_bundle import NotReadyToExport, build_bundle
 from .services.usb_readiness import export_state
 from .preview import placements_as_data, render_preview_container
 
-from .constants import (COMPANY_NIT, HASH_B64_DEFAULT_LENGTH,
+from .constants import (BARCODE_MAX_LENGTH, BARCODE_RECOMMENDED_MAX_LENGTH,
+                        COMPANY_NIT, HASH_B64_DEFAULT_LENGTH,
                         RANDOM_CODE_DEFAULT_LENGTH, SEQUENCE_PAD)
 from .forms import (BARCODE_CONTENT_COMPOSED, BARCODE_CONTENT_CUSTOM,
                     QR_CONTENT_CODE, QR_CONTENT_CUSTOM,
@@ -111,6 +112,8 @@ class CodeGeneratorView(InternalToolAccessMixin, FormView):
         context['barcode_preview_src'] = preview_symbols_sample['BARCODE']['src']
         context['qr_preview_src'] = preview_symbols_sample['QR']['src']
         context['company_nit'] = COMPANY_NIT
+        context['barcode_max_length'] = BARCODE_MAX_LENGTH
+        context['barcode_recommended_length'] = BARCODE_RECOMMENDED_MAX_LENGTH
         context['sequence_pad'] = SEQUENCE_PAD
 
         # El paso donde abrir el formulario cuando el servidor fallo por algo

@@ -5,6 +5,7 @@ from django.core.validators import MinValueValidator
 from django.db import models, transaction
 from django.utils.translation import gettext_lazy as _
 
+from apps.common.utils.normalize import normalize_title
 from apps.common.utils.models import TimeStampedModel
 
 from .constants import (DEFAULT_MARGIN_PT, DEFAULT_QR_SIZE_PT,
@@ -478,7 +479,7 @@ class CodeRegistrationModel(TimeStampedModel):
         return self.reference
 
     def save(self, *args, **kwargs):
-        self.reference = (self.reference or '').upper()
+        self.reference = normalize_title(self.reference, max_length=100)
         super().save(*args, **kwargs)
 
     class Meta:

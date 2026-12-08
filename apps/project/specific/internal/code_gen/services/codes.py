@@ -21,6 +21,8 @@ from typing import Iterable, List, Optional
 from django.core.exceptions import ValidationError
 from django.utils.translation import gettext_lazy as _
 
+from apps.common.utils.normalize import normalize_title  # noqa: F401
+
 from ..constants import (BARCODE_ALLOWED_RE, BARCODE_FORBIDDEN_CHARS,
                          BARCODE_FORBIDDEN_SUBSTRINGS, BARCODE_MAX_LENGTH,
                          BARCODE_RECOMMENDED_MAX_LENGTH, COMPANY_NIT,
@@ -199,20 +201,6 @@ def short_file_name(filename: str, max_length: int = SHORT_FILE_NAME_MAX) -> str
     stem = stem.rsplit('.', 1)[0] if '.' in stem else stem
     cleaned = re.sub(r'[^a-z0-9]+', '-', strip_accents(stem).lower())
     return cleaned.strip('-')[:max_length].strip('-')
-
-
-def normalize_title(value: str) -> str:
-    """
-    La referencia y el titulo se guardan asi: sin espacios en los extremos, con
-    los repetidos colapsados en uno y en MAYUSCULAS.
-
-    El servidor es la fuente de verdad (`CodeGeneratorForm.clean_reference` y
-    `clean_document_title`); `code_generator_normalize.js` lo refleja para que
-    lo que se ve al escribir y en las vistas previas sea exactamente lo que se
-    va a guardar. Si cambias una, cambia la otra: lo comprueba una prueba que
-    ejecuta el JS con `node` y compara.
-    """
-    return ' '.join(str(value or '').split()).upper()
 
 
 def default_document_title(reference: str, filename: str) -> str:

@@ -41,6 +41,7 @@
     'https://cdn.jsdelivr.net/npm/pdfjs-dist@3.11.174/build/pdf.worker.min.js';
 
   var pdfjsPromise = null;
+  var gridCounter = 0;
 
   // ----------------------------------------------------------------
   // Geometria (espejo de _resolve_position en Python)
@@ -408,6 +409,60 @@
       this.toolbar.appendChild(this.sampleWrap);
     }
 
+    // Cuadricula superpuesta: solo visual. Se mide en puntos PostScript, las
+    // mismas unidades de `StampPlacementModel`, desde la esquina inferior
+    // izquierda de la pagina, asi que sirve para ubicar una caja leyendo los
+    // numeros del borde. No altera el documento ni viaja en el formulario
+    // (los controles no llevan `name`).
+    this.gridStep = 50;
+    this.gridOn = false;
+
+    this.gridWrap = document.createElement('span');
+    this.gridWrap.className = 'gea-stamp-preview__grid-toggle form-check form-switch mb-0';
+
+    var gridId = 'gea-grid-' + (++gridCounter);
+    this.gridCheck = document.createElement('input');
+    this.gridCheck.type = 'checkbox';
+    this.gridCheck.className = 'form-check-input';
+    this.gridCheck.id = gridId;
+    this.gridCheck.setAttribute('role', 'switch');
+    this.gridCheck.addEventListener('change', function () {
+      self.gridOn = self.gridCheck.checked;
+      self.gridStepSelect.disabled = !self.gridOn;
+      self.renderGrid();
+    });
+
+    var gridLabel = document.createElement('label');
+    gridLabel.className = 'form-check-label gea-stamp-preview__label';
+    gridLabel.setAttribute('for', gridId);
+    gridLabel.textContent = this.label('grid', 'Grid');
+
+    this.gridStepSelect = document.createElement('select');
+    this.gridStepSelect.className = 'gea-stamp-preview__select';
+    this.gridStepSelect.disabled = true;
+    this.gridStepSelect.setAttribute(
+      'aria-label', this.label('gridstep', 'Grid spacing (pt)')
+    );
+    this.gridStepSelect.title = this.label('gridstep', 'Grid spacing (pt)');
+
+    [10, 25, 50, 100].forEach(function (points) {
+      var option = document.createElement('option');
+      option.value = String(points);
+      option.textContent = points + ' pt';
+      option.selected = points === self.gridStep;
+      self.gridStepSelect.appendChild(option);
+    });
+
+    this.gridStepSelect.addEventListener('change', function () {
+      self.gridStep = parseInt(self.gridStepSelect.value, 10) || 50;
+      self.renderGrid();
+    });
+
+    this.gridWrap.appendChild(this.gridCheck);
+    this.gridWrap.appendChild(gridLabel);
+    this.toolbar.appendChild(this.gridWrap);
+    this.toolbar.appendChild(this.gridStepSelect);
+
     this.hint = document.createElement('span');
     this.hint.className = 'gea-stamp-preview__hint';
     this.hint.textContent = this.editable
@@ -425,6 +480,14 @@
     this.canvas.className = 'gea-stamp-preview__canvas';
     this.canvas.style.display = 'none';
     this.page.appendChild(this.canvas);
+
+    // Entre el PDF y las cajas, y sin recibir clics: las cajas se siguen
+    // arrastrando con la cuadricula encendida.
+    this.gridLayer = document.createElement('div');
+    this.gridLayer.className = 'gea-stamp-preview__grid';
+    this.gridLayer.setAttribute('aria-hidden', 'true');
+    this.gridLayer.hidden = true;
+    this.page.appendChild(this.gridLayer);
 
     this.boxLayer = document.createElement('div');
     this.boxLayer.className = 'gea-stamp-preview__layer';
@@ -721,12 +784,81 @@
 
     this.page.style.paddingTop = (this.pageH / this.pageW) * 100 + '%';
     this.boxLayer.innerHTML = '';
+    this.renderGrid();
 
     this.empty.style.display = all.length ? 'none' : '';
 
     visible.forEach(function (placement) {
       self.boxLayer.appendChild(self.buildBox(placement));
     });
+  };
+
+  // Lineas cada `gridStep` puntos, con su cifra en el borde. Todo va en tanto
+  // por ciento de la pagina, asi que sigue al tamano del contenedor (y a
+  // cualquier zoom) sin recalcular; solo se rehace al cambiar la pagina, la
+  // separacion o el interruptor. El origen es la esquina inferior izquierda,
+  // como las coordenadas de un anclaje `BL`.
+  StampPreview.prototype.renderGrid = function () {
+    var layer = this.gridLayer;
+
+    if (!layer) {
+      return;
+    }
+
+    layer.hidden = !this.gridOn;
+    layer.textContent = '';
+
+    if (!this.gridOn) {
+      return;
+    }
+
+    var step = this.gridStep;
+    var pageW = this.pageW;
+    var pageH = this.pageH;
+    var pixelsPerPoint = (this.page.clientWidth || 320) / pageW;
+
+    // Si las lineas quedan a menos de ~34 px, solo se numera una de cada n:
+    // la linea se dibuja siempre, la cifra solo cuando cabe.
+    var every = Math.max(1, Math.ceil(34 / (step * pixelsPerPoint)));
+
+    function line(className, position) {
+      var element = document.createElement('div');
+      element.className = 'gea-stamp-preview__gridline ' + className;
+      layer.appendChild(element);
+      return element;
+    }
+
+    function tag(className, text) {
+      var element = document.createElement('span');
+      element.className = 'gea-stamp-preview__gridtag ' + className;
+      element.textContent = String(text);
+      layer.appendChild(element);
+      return element;
+    }
+
+    var index = 0;
+
+    for (var x = 0; x <= pageW; x += step, index += 1) {
+      var vertical = line('gea-stamp-preview__gridline--v');
+      vertical.style.left = (x / pageW) * 100 + '%';
+
+      if (index % every === 0) {
+        var xtag = tag('gea-stamp-preview__gridtag--x', x);
+        xtag.style.left = (x / pageW) * 100 + '%';
+      }
+    }
+
+    index = 0;
+
+    for (var y = 0; y <= pageH; y += step, index += 1) {
+      var horizontal = line('gea-stamp-preview__gridline--h');
+      horizontal.style.bottom = (y / pageH) * 100 + '%';
+
+      if (index % every === 0 && y > 0) {
+        var ytag = tag('gea-stamp-preview__gridtag--y', y);
+        ytag.style.bottom = (y / pageH) * 100 + '%';
+      }
+    }
   };
 
   StampPreview.prototype.applyBoxGeometry = function (box, placement) {

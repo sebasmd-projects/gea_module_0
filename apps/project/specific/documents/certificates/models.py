@@ -13,6 +13,7 @@ from django.utils.translation import gettext_lazy as _
 from encrypted_model_fields.fields import EncryptedCharField
 
 from apps.common.utils.models import TimeStampedModel
+from apps.common.utils.normalize import normalize_title
 from apps.project.common.users.models import UserModel
 
 from .checks import MIN_ISSUER_KEY_LENGTH
@@ -657,6 +658,10 @@ class DocumentVerificationModel(TimeStampedModel):
         return f"{self.document_title} [{self.public_code}]"
 
     def save(self, *args, **kwargs):
+        # Titulo en mayusculas, sin espacios de mas: la misma funcion que el
+        # formulario y el JS (`apps/common/utils/normalize.py`).
+        self.document_title = normalize_title(self.document_title, max_length=200)
+
         if not self.public_code:
             self.public_code = generate_unique_public_code(
                 type(self),
@@ -945,6 +950,10 @@ class AegisSummaryModel(TimeStampedModel):
         return f'{self.title} [{self.public_code or self.uuid_prefix}]'
 
     def save(self, *args, **kwargs):
+        # Titulo en mayusculas, sin espacios de mas: la misma funcion que el
+        # formulario y el JS (`apps/common/utils/normalize.py`).
+        self.title = normalize_title(self.title, max_length=200)
+
         if not self.public_code:
             self.public_code = generate_unique_public_code(
                 type(self),

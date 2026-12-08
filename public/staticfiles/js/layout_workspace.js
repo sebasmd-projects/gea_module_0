@@ -64,7 +64,53 @@
   // ----------------------------------------------------------------
   // Filas
   // ----------------------------------------------------------------
-  function addRow(placement) {
+  function selectedText(row, field) {
+    var select = row.querySelector('select[name$="-' + field + '"]');
+    var option = select && select.options[select.selectedIndex];
+
+    return option ? option.textContent.trim() : '';
+  }
+
+  // «Que paginas» solo tiene sentido con «Paginas concretas»; y la linea que
+  // queda al plegar la tarjeta dice que es y donde va, para no tener que
+  // desplegarla para saberlo.
+  function syncRow(row) {
+    var selector = getValue(row, 'page_selector');
+    var which = row.querySelector('[data-which-pages]');
+
+    if (which) {
+      which.hidden = selector !== 'NUMBERS';
+    }
+
+    var pages = selectedText(row, 'page_selector');
+
+    if (selector === 'NUMBERS' && getValue(row, 'page_numbers').trim()) {
+      pages += ' ' + getValue(row, 'page_numbers').trim();
+    }
+
+    var summary = row.querySelector('[data-placement-summary]');
+
+    if (summary) {
+      summary.textContent = [
+        selectedText(row, 'kind'), pages, selectedText(row, 'anchor')
+      ].filter(Boolean).join(' · ');
+    }
+  }
+
+  function setExpanded(row, expanded) {
+    var button = row.querySelector('[data-toggle-placement]');
+    var body = row.querySelector('[data-placement-body]');
+
+    if (button) {
+      button.setAttribute('aria-expanded', expanded ? 'true' : 'false');
+    }
+
+    if (body) {
+      body.hidden = !expanded;
+    }
+  }
+
+  function addRow(placement, expanded) {
     var html = template.innerHTML.replace(/IDX/g, nextIndex);
     nextIndex += 1;
 
@@ -91,6 +137,8 @@
     }
 
     rows.appendChild(row);
+    syncRow(row);
+    setExpanded(row, expanded !== false);
     return row;
   }
 
@@ -126,6 +174,18 @@
   }
 
   rows.addEventListener('click', function (event) {
+    var toggle = event.target.closest('[data-toggle-placement]');
+
+    if (toggle) {
+      var card = toggle.closest('[data-placement-row]');
+
+      if (card) {
+        setExpanded(card, toggle.getAttribute('aria-expanded') !== 'true');
+      }
+
+      return;
+    }
+
     var button = event.target.closest('[data-remove-placement]');
 
     if (!button) {
@@ -139,8 +199,21 @@
     }
   });
 
+  // Cualquier cambio dentro de una tarjeta rehace su linea y la de «Que
+  // paginas». El arrastre de una caja reescribe X e Y por `input`, asi que
+  // tambien pasa por aqui sin hacer nada de mas.
+  ['input', 'change'].forEach(function (name) {
+    rows.addEventListener(name, function (event) {
+      var card = event.target.closest('[data-placement-row]');
+
+      if (card) {
+        syncRow(card);
+      }
+    });
+  });
+
   document.getElementById('addPlacement').addEventListener('click', function () {
-    addRow(null);
+    addRow(null, true);
     repaint();
   });
 
@@ -161,8 +234,10 @@
     })
       .then(function (response) { return response.json(); })
       .then(function (data) {
-        (data.placements || []).forEach(function (placement) {
-          addRow(placement);
+        // Con varias posiciones solo la primera sale desplegada: la lista se
+        // lee de un vistazo, y quien quiera tocar una la despliega.
+        (data.placements || []).forEach(function (placement, index) {
+          addRow(placement, index === 0);
         });
         repaint();
       })
