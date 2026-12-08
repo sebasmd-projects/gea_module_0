@@ -132,22 +132,22 @@
           <p class="text-muted mb-0">{% trans 'No anchors recorded.' %}</p>
         {% else %}
           <div class="table-responsive">
-            <table class="table table-sm small align-middle mb-0">
+            <table id="anchors_table" class="table table-sm small align-middle w-100" data-datatable data-dt-compact aria-label="{% trans 'Anchors' %}">
               <thead>
                 <tr>
-                  <th>{% trans 'Type' %}</th>
-                  <th>{% trans 'Attested time' %}</th>
-                  <th>{% trans 'Block' context 'bitcoin' %}</th>
-                  <th>{% trans 'Provider' %}</th>
-                  <th>{% trans 'State' %}</th>
-                  <th>{% trans 'Proof' %}</th>
+                  <th scope="col">{% trans 'Type' %}</th>
+                  <th scope="col">{% trans 'Attested time' %}</th>
+                  <th scope="col">{% trans 'Block' context 'bitcoin' %}</th>
+                  <th scope="col">{% trans 'Provider' %}</th>
+                  <th scope="col">{% trans 'State' %}</th>
+                  <th scope="col" data-dt-no-sort>{% trans 'Proof' %}</th>
                 </tr>
               </thead>
               <tbody>
                 {% for item in state.anchors %}
                   <tr>
                     <td>{{ item.anchor.get_anchor_type_display }}</td>
-                    <td class="text-nowrap">
+                    <td class="text-nowrap" data-order="{{ item.stamped_at|date:'c' }}">
                       {% if item.stamped_at %}
                         {{ item.stamped_at|date:'d/m/Y H:i' }} <span class="text-muted">UTC</span>
                       {% else %}
@@ -236,12 +236,12 @@
       <div class="card-header"><strong>{% trans 'Documents in the summary' %}</strong></div>
       <div class="card-body">
         <div class="table-responsive">
-          <table class="table table-sm small align-middle mb-0">
+          <table id="members_table" class="table table-sm small align-middle w-100" data-datatable data-dt-compact aria-label="{% trans 'Documents in the summary' %}">
             <thead>
               <tr>
-                <th>{% trans 'Code' %}</th>
-                <th>{% trans 'Document type' %}</th>
-                <th>SHA-256</th>
+                <th scope="col">{% trans 'Code' %}</th>
+                <th scope="col">{% trans 'Document type' %}</th>
+                <th scope="col">SHA-256</th>
               </tr>
             </thead>
             <tbody>
@@ -269,3 +269,5 @@
     </p>
   </div>
 {% endblock main %}
+
+{% block datatables %}{% include 'partials/_datatables_assets.html' %}{% endblock datatables %}

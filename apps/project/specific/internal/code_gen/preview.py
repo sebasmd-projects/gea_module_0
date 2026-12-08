@@ -40,6 +40,8 @@ def preview_labels() -> dict:
             'the %(bw)s x %(bh)s pt box.'
         ),
         'exact': _('The symbol fills the box exactly.'),
+        'grid': _('Grid'),
+        'gridstep': _('Grid spacing in points'),
         'samplelength': _('Sample characters'),
         'samplehint': _(
             'Number of characters in the sample barcode. The more characters, '
@@ -132,6 +134,7 @@ def render_preview_container(
         'data-label-resize="{}" data-label-fitted="{}" '
         'data-label-exact="{}" data-label-samplelength="{}" '
         'data-label-samplehint="{}" '
+        'data-label-grid="{}" data-label-gridstep="{}" '
         'data-symbols="{}" data-member-symbols="{}" data-symbols-url="{}" '
         'data-sample-length="{}" data-sample-min="{}" '
         'data-sample-max="{}"></div>',
@@ -154,6 +157,8 @@ def render_preview_container(
         labels['exact'],
         labels['samplelength'],
         labels['samplehint'],
+        labels['grid'],
+        labels['gridstep'],
         json.dumps(symbols),
         json.dumps(by_member),
         reverse('code_gen:preview_symbols'),

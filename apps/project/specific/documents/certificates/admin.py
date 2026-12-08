@@ -27,7 +27,9 @@ from .models import (
     CertificationStatusChoices,
     DocumentCertificateTypeChoices,
     DocumentVerificationModel,
+    ExternalIssuerLogoModel,
     ExternalIssuerModel,
+    MAX_ISSUER_LOGOS,
     UserCertificateTypeChoices,
     UserVerificationModel,
 )
@@ -944,11 +946,25 @@ class ExternalIssuerAdminForm(forms.ModelForm):
         return cleaned
 
 
+class ExternalIssuerLogoInline(admin.TabularInline):
+    """
+    Los logos del QR del emisor. Hasta ``MAX_ISSUER_LOGOS``: ``max_num`` lo
+    impone el formulario y ``ExternalIssuerLogoModel.clean()`` el modelo.
+    """
+    model = ExternalIssuerLogoModel
+    extra = 0
+    max_num = MAX_ISSUER_LOGOS
+    fields = ('image', 'is_default', 'is_active')
+    verbose_name = _('QR logo')
+    verbose_name_plural = _('QR logos (3 at most; with no default, the last one uploaded is used)')
+
+
 # Un `ModelAdmin` simple y no `GeneralAdminModel`: este ultimo trae
 # importar/exportar, y exportar la tabla sacaria `key_hash` a un CSV.
 @admin.register(ExternalIssuerModel)
 class ExternalIssuerModelAdmin(admin.ModelAdmin):
     form = ExternalIssuerAdminForm
+    inlines = [ExternalIssuerLogoInline]
     actions = [action_generate_issuer_key]
     empty_value_display = '-'
 
@@ -981,7 +997,7 @@ class ExternalIssuerModelAdmin(admin.ModelAdmin):
         }),
         (_('Certificates it issues'), {
             'fields': (
-                'default_certificate_type', 'allowed_qr_hosts', 'qr_logo',
+                'default_certificate_type', 'allowed_qr_hosts',
             )
         }),
         (_('Activity'), {

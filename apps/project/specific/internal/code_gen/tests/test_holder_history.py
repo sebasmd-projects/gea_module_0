@@ -191,7 +191,7 @@ class TestAHolderSeesOnlyTheirOwn(HolderTestCase):
         """
         self.client.force_login(self.ana)
 
-        html = self.client.get(self.history).content.decode('utf-8')
+        html = self.client.get(self.history, {'view': 'tree'}).content.decode('utf-8')
 
         self.assertIn('PAYLOAD-ANA', html)
         self.assertNotIn('PAYLOAD-BETO', html)
@@ -205,7 +205,7 @@ class TestAHolderSeesOnlyTheirOwn(HolderTestCase):
         """
         self.client.force_login(self.ana)
 
-        response = self.client.get(self.history, {'q': 'Oro de Beto'})
+        response = self.client.get(self.history, {'view': 'tree', 'q': 'Oro de Beto'})
 
         # Sobre la cifra y no sobre el HTML: la caja de busqueda devuelve lo
         # tecleado, asi que el texto buscado sale siempre en la pagina.
@@ -329,7 +329,7 @@ class TestTheActionsAreTheOperatorsOnly(HolderTestCase):
     def page(self, user):
         self.client.force_login(user)
 
-        response = self.client.get(self.history)
+        response = self.client.get(self.history, {'view': 'tree'})
         self.assertEqual(response.status_code, 200)
 
         return response.content.decode('utf-8')
@@ -408,7 +408,7 @@ class TestTheActionsAreTheOperatorsOnly(HolderTestCase):
         """
         html = self.page(self.ana)
 
-        self.assertIn('Resumen', html)
+        self.assertIn('RESUMEN', html)
 
 
 class TestTheAccessRuleIsOneRule(HolderTestCase):
@@ -541,7 +541,7 @@ class TestImpersonationShowsWhatThatPersonSees(HolderTestCase):
         """
         self.impersonate(self.ana)
 
-        response = self.client.get(self.history)
+        response = self.client.get(self.history, {'view': 'tree'})
 
         self.assertFalse(response.context['is_operator'])
         self.assertEqual(response.context['code_count'], 1)
@@ -562,7 +562,7 @@ class TestImpersonationShowsWhatThatPersonSees(HolderTestCase):
 
         self.impersonate(interno)
 
-        response = self.client.get(self.history)
+        response = self.client.get(self.history, {'view': 'tree'})
 
         self.assertTrue(response.context['is_operator'])
         self.assertEqual(response.context['code_count'], 4)
@@ -624,7 +624,7 @@ class TestAnOperatorCanLookUpSomeonesCertificates(HolderTestCase):
     def search(self, user, term):
         self.client.force_login(user)
 
-        return self.client.get(self.history, {'q': term})
+        return self.client.get(self.history, {'view': 'tree', 'q': term})
 
     def test_searching_a_username_finds_their_certificates(self):
         response = self.search(self.operator, 'ana')

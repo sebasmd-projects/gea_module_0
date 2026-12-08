@@ -1,0 +1,102 @@
+{% load i18n %}
+
+{% comment %}
+  La lista del historial: una fila por codigo, pintada por DataTables contra
+  `code_gen:code_history_data` (modo `data-dt-ajax`, todo en el servidor).
+
+  - El `<tbody>` va vacio a proposito: las filas llegan por JSON. Por eso no hay
+    un «no hay codigos» escrito aqui con `colspan`; lo dice `emptyTable`
+    (`data-dt-empty`), que es lo que DataTables pinta sin filas.
+  - Los filtros son un formulario fuera de la tabla; `data-dt-ajax-params` hace
+    que sus campos viajen en cada peticion y que cambiarlos vuelva a la pagina 1.
+    No repiten la busqueda: esa es la de DataTables, la global.
+  - Las columnas DEPENDEN del papel y el servidor las declara en el mismo orden
+    (`history_api.HistoryDataView`): DataTables ordena por indice. La de
+    titulares solo existe para el operador.
+  - `data-priority` es de Responsive: lo que se oculta primero cuando no cabe.
+    Las acciones y la fecha son lo ultimo que se esconde; la descripcion, lo
+    primero (y siempre se lee entera en la fila expandida).
+  - Exportar solo para personal interno. Con `serverSide` exporta **la pagina
+    que se ve**, no el historial entero.
+{% endcomment %}
+
+<form id="history-filters" method="get" class="row g-2 align-items-end mb-3"
+      aria-label="{% trans 'Filter the codes' %}">
+  <input type="hidden" name="view" value="{{ list_value }}" />
+
+  <div class="col-sm-6 col-lg-auto">
+    <label class="form-label small mb-0" for="hf-type">{% trans 'Certificate type' %}</label>
+    <select id="hf-type" name="type" class="form-select form-select-sm">
+      <option value="">{% trans 'All' %}</option>
+      {% for value, label in filter_types %}
+        <option value="{{ value }}">{{ label }}</option>
+      {% endfor %}
+    </select>
+  </div>
+
+  <div class="col-sm-6 col-lg-auto">
+    <label class="form-label small mb-0" for="hf-document">{% trans 'Document' %}</label>
+    <select id="hf-document" name="document" class="form-select form-select-sm">
+      <option value="">{% trans 'All' %}</option>
+      <option value="with">{% trans 'With a certified document' %}</option>
+      <option value="without">{% trans 'Without a document' %}</option>
+    </select>
+  </div>
+
+  <div class="col-sm-6 col-lg-auto">
+    <label class="form-label small mb-0" for="hf-summary">{% trans 'Summary' %}</label>
+    <select id="hf-summary" name="summary" class="form-select form-select-sm">
+      <option value="">{% trans 'All' %}</option>
+      {% for summary in filter_summaries %}
+        <option value="{{ summary.pk }}">{{ summary.title }}</option>
+      {% endfor %}
+    </select>
+  </div>
+
+  <div class="col-6 col-lg-auto">
+    <label class="form-label small mb-0" for="hf-from">{% trans 'From' %}</label>
+    <input id="hf-from" type="date" name="date_from" class="form-control form-control-sm" />
+  </div>
+
+  <div class="col-6 col-lg-auto">
+    <label class="form-label small mb-0" for="hf-to">{% trans 'To' %}</label>
+    <input id="hf-to" type="date" name="date_to" class="form-control form-control-sm" />
+  </div>
+
+  <div class="col-auto">
+    <button type="reset" class="btn btn-link btn-sm">{% trans 'Clear filters' %}</button>
+  </div>
+</form>
+
+<div>
+  <p class="text-muted small" data-dt-fallback>
+    {% trans 'Loading the table… If it does not appear, use the "Grouped by summary" tab.' %}
+  </p>
+
+  <table id="history-table" class="table table-sm align-middle w-100"
+         data-datatable
+         data-dt-ajax="{{ data_url }}"
+         data-dt-ajax-params="#history-filters"
+         data-dt-order="{% if is_operator %}8{% else %}7{% endif %} desc"
+         data-dt-empty="{% if is_operator %}{% trans 'No codes issued yet.' %}{% else %}{% trans 'There are no certificates issued in your name yet.' %}{% endif %}"
+         {% if is_operator %}data-dt-export{% endif %}
+         aria-label="{% trans 'Generated codes' %}">
+    <thead>
+      <tr>
+        <th scope="col" data-dt-data="code" data-priority="3">{% trans 'Code' %}</th>
+        <th scope="col" data-dt-data="reference" data-priority="2">{% trans 'Reference' %}</th>
+        <th scope="col" data-dt-data="description">{% trans 'Description' %}</th>
+        <th scope="col" data-dt-data="title" data-priority="5">{% trans 'Document title' %}</th>
+        <th scope="col" data-dt-data="type">{% trans 'Certificate type' %}</th>
+        <th scope="col" data-dt-data="issuer">{% trans 'External issuer' %}</th>
+        <th scope="col" data-dt-data="summaries" data-dt-no-sort>{% trans 'Summaries' %}</th>
+        {% if is_operator %}
+          <th scope="col" data-dt-data="holders" data-dt-no-sort>{% trans 'Holders' %}</th>
+        {% endif %}
+        <th scope="col" data-dt-data="created" data-priority="2">{% trans 'Date' %}</th>
+        <th scope="col" data-dt-data="actions" data-priority="1" data-dt-no-sort>{% trans 'Actions' %}</th>
+      </tr>
+    </thead>
+    <tbody></tbody>
+  </table>
+</div>

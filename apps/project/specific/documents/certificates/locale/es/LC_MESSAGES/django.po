@@ -1223,3 +1223,31 @@ msgstr "Certificado de empleado IPCON"
 msgid "Validate employment and institutional certificates issued by IPCON."
 msgstr ""
 "Valida los certificados laborales e institucionales emitidos por IPCON."
+
+msgid "Issuer logo"
+msgstr "Logo del emisor"
+
+msgid "Issuer logos"
+msgstr "Logos del emisor"
+
+msgid "Logo"
+msgstr "Logo"
+
+msgid "Default logo"
+msgstr "Logo predeterminado"
+
+msgid "Image SHA-256"
+msgstr "SHA-256 de la imagen"
+
+msgid "Printed in the centre of the QR. 1 MB at most."
+msgstr "Se imprime en el centro del QR. 1 MB como máximo."
+
+msgid "An issuer can have at most %(max)s logos."
+msgstr "Un emisor puede tener como máximo %(max)s logos."
+
+msgid "This issuer already has this same image as a logo."
+msgstr "Este emisor ya tiene esa misma imagen como logo."
+
+msgid "QR logos (3 at most; with no default, the last one uploaded is used)"
+msgstr "Logos del QR (3 como máximo; sin predeterminado se usa el último subido)"
+

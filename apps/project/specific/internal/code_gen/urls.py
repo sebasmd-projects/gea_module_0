@@ -1,9 +1,11 @@
 from django.urls import path
 
-from .api import (holder_search, issuer_create, layout_create,
+from .api import (holder_search, issuer_create, issuer_logo_default,
+                  issuer_logos, layout_create,
                   layout_placements, preview_symbols,
                   summary_anchor, summary_issue, summary_members,
                   summary_seal)
+from .history_api import HistoryDataView
 from .views import (CodeDetailView, CodeGeneratorView, CodeHistoryListView,
                     StampLayoutDeleteView, StampLayoutEditView,
                     StampLayoutListView,
@@ -30,12 +32,29 @@ urlpatterns = [
         issuer_create,
         name="issuer_create"
     ),
+    # Logos del QR de un emisor: GET los lista, POST sube uno.
+    path(
+        "generate/code/issuers/<slug:slug>/logos/",
+        issuer_logos,
+        name="issuer_logos"
+    ),
+    path(
+        "generate/code/issuers/<slug:slug>/logos/<uuid:pk>/default/",
+        issuer_logo_default,
+        name="issuer_logo_default"
+    ),
 
     # Historial: el resultado de cada generacion en una URL permanente.
     path(
         "generate/code/history/",
         CodeHistoryListView.as_view(),
         name="code_history"
+    ),
+    # JSON de la lista del historial (DataTables, en el servidor).
+    path(
+        "generate/code/history/data/",
+        HistoryDataView.as_view(),
+        name="code_history_data"
     ),
     path(
         "generate/code/<int:pk>/",

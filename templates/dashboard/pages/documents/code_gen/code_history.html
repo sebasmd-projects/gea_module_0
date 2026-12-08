@@ -43,6 +43,8 @@
   </style>
 {% endblock custom_css %}
 
+{% block datatables %}{% if not grouped %}{% include 'partials/_datatables_assets.html' %}{% endif %}{% endblock datatables %}
+
 {% block main_layout %}
   {% url 'core:index' as dashboard_url %}
 
@@ -87,16 +89,43 @@
       </div>
 
       <div class="card-body">
+        {% comment %}
+          Las dos vistas no dicen lo mismo, y por eso hay pestañas en vez de
+          elegir una: la lista ensena cuantos codigos hay de verdad (una fila
+          por codigo, con sus resumenes en una columna), y el arbol ensena la
+          estructura a costa de repetir el certificado que esta en dos
+          resumenes. Son enlaces y no pestañas de Bootstrap: cada vista pide
+          sus propios datos, y asi la activa vive en la URL (`?view=`) y
+          recargar o volver atras deja la misma.
+        {% endcomment %}
+        <ul class="nav nav-tabs mb-3" aria-label="{% trans 'How to show the codes' %}">
+          <li class="nav-item">
+            <a class="nav-link {% if not grouped %}active{% endif %}"
+               {% if not grouped %}aria-current="page"{% endif %}
+               href="?view={{ list_value }}">
+              <i class="fa-solid fa-list-ul me-1" aria-hidden="true"></i>
+              {% trans 'List' context 'history view' %}
+            </a>
+          </li>
+          <li class="nav-item">
+            <a class="nav-link {% if grouped %}active{% endif %}"
+               {% if grouped %}aria-current="page"{% endif %}
+               href="?view={{ tree_value }}">
+              <i class="fa-solid fa-sitemap me-1" aria-hidden="true"></i>
+              {% trans 'Grouped by summary' %}
+            </a>
+          </li>
+        </ul>
+
+        {% if not grouped %}
+          {% include 'dashboard/pages/documents/code_gen/partials/_history_list.html' %}
+        {% else %}
         <form method="get" class="row g-2 mb-3">
-          {% comment %}
-            El modo viaja con la busqueda: sin esto, buscar desde la lista
-            devolvia al arbol y parecia que el interruptor se habia soltado
-            solo.
-          {% endcomment %}
-          {% if not grouped %}<input type="hidden" name="view" value="{{ flat_value }}" />{% endif %}
+          <input type="hidden" name="view" value="{{ tree_value }}" />
 
           <div class="col-md-6">
             <input type="search" name="q" value="{{ search }}" class="form-control"
+                   aria-label="{% trans 'Search by reference, code, sequence or hash' %}"
                    placeholder="{% trans 'Search by reference, code, sequence or hash' %}" />
           </div>
           <div class="col-auto">
@@ -106,34 +135,10 @@
           </div>
           {% if search %}
             <div class="col-auto">
-              <a class="btn btn-link" href="?{% if not grouped %}view={{ flat_value }}{% endif %}">{% trans 'Clear' %}</a>
+              <a class="btn btn-link" href="?view={{ tree_value }}">{% trans 'Clear' %}</a>
             </div>
           {% endif %}
         </form>
-
-        {% comment %}
-          Los dos modos no dicen lo mismo, y por eso hay interruptor en vez de
-          elegir uno: el arbol ensena de que resumen es cada certificado, a
-          costa de repetir el que esta en dos; la lista ensena cuantos codigos
-          hay de verdad, a costa de la estructura. Cambiar de modo reinicia la
-          pagina a proposito --la 3 de un modo no es la 3 del otro-- y conserva
-          la busqueda.
-        {% endcomment %}
-        <div class="btn-group btn-group-sm mb-3" role="group"
-             aria-label="{% trans 'How to show the codes' %}">
-          <a class="btn {% if grouped %}btn-secondary active{% else %}btn-outline-secondary{% endif %}"
-             {% if grouped %}aria-current="true"{% endif %}
-             href="?q={{ search|urlencode }}">
-            <i class="fa-solid fa-sitemap me-1" aria-hidden="true"></i>
-            {% trans 'Grouped by summary' %}
-          </a>
-          <a class="btn {% if not grouped %}btn-secondary active{% else %}btn-outline-secondary{% endif %}"
-             {% if not grouped %}aria-current="true"{% endif %}
-             href="?q={{ search|urlencode }}&amp;view={{ flat_value }}">
-            <i class="fa-solid fa-list-ul me-1" aria-hidden="true"></i>
-            {% trans 'One row per code' %}
-          </a>
-        </div>
 
         {% if not object_list %}
           {% comment %}
@@ -171,9 +176,7 @@
               {{ counter }} codes issued.
             {% endblocktrans %}
 
-            {% if grouped %}
-              {% trans 'A certificate that belongs to more than one summary appears under each of them, so there may be more rows than codes.' %}
-            {% endif %}
+            {% trans 'A certificate that belongs to more than one summary appears under each of them, so there may be more rows than codes.' %}
           </p>
 
           <div class="table-responsive">
@@ -190,8 +193,7 @@
                 </tr>
               </thead>
 
-              {% if grouped %}
-                {% comment %}
+              {% comment %}
                   El arbol es una tabla con un <tbody> por rama, no <ul>
                   anidados: las columnas tienen que seguir cuadrando entre
                   ramas para poder comparar fechas y codigos de un vistazo, y
@@ -268,13 +270,6 @@
                     {% endfor %}
                   </tbody>
                 {% endfor %}
-              {% else %}
-                <tbody>
-                  {% for row in rows %}
-                    {% include 'dashboard/pages/documents/code_gen/partials/_code_row.html' with registration=row.registration labels=row.labels is_summary_document=row.is_summary_document guide='' %}
-                  {% endfor %}
-                </tbody>
-              {% endif %}
             </table>
           </div>
 
@@ -283,7 +278,7 @@
               <ul class="pagination pagination-sm">
                 {% if page_obj.has_previous %}
                   <li class="page-item">
-                    <a class="page-link" href="?q={{ search|urlencode }}{% if not grouped %}&amp;view={{ flat_value }}{% endif %}&amp;page={{ page_obj.previous_page_number }}">&laquo;</a>
+                    <a class="page-link" href="?q={{ search|urlencode }}&amp;view={{ tree_value }}&amp;page={{ page_obj.previous_page_number }}">&laquo;</a>
                   </li>
                 {% endif %}
 
@@ -295,12 +290,13 @@
 
                 {% if page_obj.has_next %}
                   <li class="page-item">
-                    <a class="page-link" href="?q={{ search|urlencode }}{% if not grouped %}&amp;view={{ flat_value }}{% endif %}&amp;page={{ page_obj.next_page_number }}">&raquo;</a>
+                    <a class="page-link" href="?q={{ search|urlencode }}&amp;view={{ tree_value }}&amp;page={{ page_obj.next_page_number }}">&raquo;</a>
                   </li>
                 {% endif %}
               </ul>
             </nav>
           {% endif %}
+        {% endif %}
         {% endif %}
       </div>
     </div>

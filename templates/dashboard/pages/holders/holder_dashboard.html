@@ -82,35 +82,21 @@
                   </a>
                 </div>
 
-                <table id="assets_table">
+                <table id="assets_table" class="table table-hover align-middle w-100" data-datatable aria-label="{% trans 'My Historical Assets' %}" {% if request.user.is_staff or request.user.is_superuser %}data-dt-export{% endif %}>
                   <thead>
                     <tr>
-                      <th>#</th>
-                      <th>{% trans 'Image' %}</th>
-                      <th>{% trans 'Asset Name' %}</th>
-                      <th>{% trans 'Category' %}</th>
-                      <th>{% trans 'Location Reference' %}</th>
-                      <th>{% trans 'Continent' %}</th>
-                      <th>{% trans 'Country' %}</th>
-                      <th>{% trans 'Amount' %}</th>
-                      <th>{% trans 'Quantity Type' %}</th>
-                      <th>{% trans 'Actions' %}</th>
+                      <th scope="col">#</th>
+                      <th scope="col" data-dt-no-sort>{% trans 'Image' %}</th>
+                      <th scope="col">{% trans 'Asset Name' %}</th>
+                      <th scope="col">{% trans 'Category' %}</th>
+                      <th scope="col">{% trans 'Location Reference' %}</th>
+                      <th scope="col">{% trans 'Continent' %}</th>
+                      <th scope="col">{% trans 'Country' %}</th>
+                      <th scope="col">{% trans 'Amount' %}</th>
+                      <th scope="col">{% trans 'Quantity Type' %}</th>
+                      <th scope="col" data-dt-no-sort>{% trans 'Actions' %}</th>
                     </tr>
                   </thead>
-                  <tfoot>
-                    <tr>
-                      <th>#</th>
-                      <th>{% trans 'Image' %}</th>
-                      <th>{% trans 'Asset Name' %}</th>
-                      <th>{% trans 'Category' %}</th>
-                      <th>{% trans 'Location Reference' %}</th>
-                      <th>{% trans 'Continent' %}</th>
-                      <th>{% trans 'Country' %}</th>
-                      <th>{% trans 'Amount' %}</th>
-                      <th>{% trans 'Quantity Type' %}</th>
-                      <th>{% trans 'Actions' %}</th>
-                    </tr>
-                  </tfoot>
                   <tbody id="table-content">
                     {% for field in assets %}
                     <tr>
@@ -182,36 +168,24 @@
                         </a>
                       </td>
                     </tr>
-                    {% empty %}
                     {% endfor %}
                   </tbody>
                 </table>
               </div>
 
               <div class="mb-4 mb-lg-0">
-                <table id="locations_table">
+                <table id="locations_table" class="table table-hover align-middle w-100" data-datatable aria-label="{% trans 'Locations' %}" {% if request.user.is_staff or request.user.is_superuser %}data-dt-export{% endif %}>
                   <thead>
                     <tr>
-                      <th>#</th>
-                      <th>{% trans 'Location Reference' %}</th>
-                      <th>{% trans 'Description' %}</th>
-                      <th>{% trans 'Continent' %}</th>
-                      <th>{% trans 'Country' %}</th>
-                      <th>{% trans 'Is Active' %}</th>
-                      <th>{% trans 'Actions' %}</th>
+                      <th scope="col">#</th>
+                      <th scope="col">{% trans 'Location Reference' %}</th>
+                      <th scope="col">{% trans 'Description' %}</th>
+                      <th scope="col">{% trans 'Continent' %}</th>
+                      <th scope="col">{% trans 'Country' %}</th>
+                      <th scope="col">{% trans 'Is Active' %}</th>
+                      <th scope="col" data-dt-no-sort>{% trans 'Actions' %}</th>
                     </tr>
                   </thead>
-                  <tfoot>
-                    <tr>
-                      <th>#</th>
-                      <th>{% trans 'Location Reference' %}</th>
-                      <th>{% trans 'Description' %}</th>
-                      <th>{% trans 'Continent' %}</th>
-                      <th>{% trans 'Country' %}</th>
-                      <th>{% trans 'Is Active' %}</th>
-                      <th>{% trans 'Actions' %}</th>
-                    </tr>
-                  </tfoot>
                   <tbody>
                     {% for location in locations %}
                     <tr>
@@ -268,8 +242,6 @@
                         </a>
                       </td>
                     </tr>
-                    {% empty %}
-
                     {% endfor %}
                   </tbody>
                 </table>
@@ -282,35 +254,21 @@
                 {% trans 'Total current offers:' %} {{ total_offers }}
               </div>
 
-              <table id="offers_table">
+              <table id="offers_table" class="table table-hover align-middle w-100" data-datatable aria-label="{% trans 'Assets in Demand (Service Orders)' %}" {% if request.user.is_staff or request.user.is_superuser %}data-dt-export{% endif %}>
                 <thead>
                   <tr>
-                    <th>#</th>
-                    <th>{% trans 'Image' %}</th>
-                    <th>{% trans 'Asset Name' %}</th>
-                    <th>{% trans 'Category' %}</th>
-                    <th>{% trans 'Offer Type' %}</th>
-                    <th>{% trans 'Quantity Type' %}</th>
-                    <th>{% trans 'Offer Quantity' %}</th>
-                    <th>{% trans 'Continent Preference' %}</th>
-                    <th>{% trans 'Country Preference' %}</th>
-                    <th>{% trans 'Actions' %}</th>
+                    <th scope="col">#</th>
+                    <th scope="col" data-dt-no-sort>{% trans 'Image' %}</th>
+                    <th scope="col">{% trans 'Asset Name' %}</th>
+                    <th scope="col">{% trans 'Category' %}</th>
+                    <th scope="col">{% trans 'Offer Type' %}</th>
+                    <th scope="col">{% trans 'Quantity Type' %}</th>
+                    <th scope="col">{% trans 'Offer Quantity' %}</th>
+                    <th scope="col">{% trans 'Continent Preference' %}</th>
+                    <th scope="col">{% trans 'Country Preference' %}</th>
+                    <th scope="col" data-dt-no-sort>{% trans 'Actions' %}</th>
                   </tr>
                 </thead>
-                <tfoot>
-                  <tr>
-                    <th>#</th>
-                    <th>{% trans 'Image' %}</th>
-                    <th>{% trans 'Asset Name' %}</th>
-                    <th>{% trans 'Category' %}</th>
-                    <th>{% trans 'Offer Type' %}</th>
-                    <th>{% trans 'Quantity Type' %}</th>
-                    <th>{% trans 'Offer Quantity' %}</th>
-                    <th>{% trans 'Continent Preference' %}</th>
-                    <th>{% trans 'Country Preference' %}</th>
-                    <th>{% trans 'Actions' %}</th>
-                  </tr>
-                </tfoot>
                 <tbody>
                   {% for field in offers %}
                   <tr>
@@ -386,7 +344,6 @@
                       {% endif %}
                     </td>
                   </tr>
-                  {% empty %}
                   {% endfor %}
                 </tbody>
               </table>
@@ -438,17 +395,10 @@
 
 {% endblock %}
 
-{% block simple_datatables %}
-<link href="https://cdn.jsdelivr.net/npm/simple-datatables@7.1.2/dist/style.min.css" rel="stylesheet"
-      integrity="sha384-EzKxrZWmuy0y5NOrpvwCmyNwowzqsUTDm4boWHYpRtRLAoYgzlC1vVyViQaPoRPz" crossorigin="anonymous" referrerpolicy="no-referrer">
-{% endblock %}
-
-{% block simple_datatables_js %}
-<script src="https://cdn.jsdelivr.net/npm/simple-datatables@7.1.2/dist/umd/simple-datatables.min.js"
-        integrity="sha384-CskkomWnqJzckLkvHOXUS1csEpaXi3ep0TeBTXzgZb8jfBMAkDnpSdUNSv2CKNml"
-        crossorigin="anonymous" referrerpolicy="no-referrer"></script>
-<script src="{% static 'js/simple-datatable.js' %}"></script>
-{% endblock %}
+{% block modals %}
+{% include 'dashboard/pages/holders/modals/delete_asset_modal.html' %}
+{% include 'dashboard/pages/holders/modals/delete_location_reference_modal.html' %}
+{% endblock modals %}
 
 {% block body_custom_js %}
 <script src="https://ajax.googleapis.com/ajax/libs/jquery/3.7.1/jquery.min.js"
@@ -456,8 +406,4 @@
         crossorigin="anonymous" referrerpolicy="no-referrer"></script>
 {% endblock body_custom_js %}
 
-
-{% block modals %}
-{% include 'dashboard/pages/holders/modals/delete_asset_modal.html' %}
-{% include 'dashboard/pages/holders/modals/delete_location_reference_modal.html' %}
-{% endblock modals %}
+{% block datatables %}{% include 'partials/_datatables_assets.html' %}{% endblock datatables %}

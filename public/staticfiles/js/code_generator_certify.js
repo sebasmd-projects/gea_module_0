@@ -2,9 +2,9 @@
  * code_generator_certify.js — que cambia en /generate/code/ segun se elija
  * "Certificar documento" en Identificacion.
  *
- * El hash del documento (segmentos del codigo) y la URL publica de
+ * El hash del documento (identificador del codigo) y la URL publica de
  * verificacion (simbolos) no significan nada sin un archivo que certificar.
- * Los pasos 4 y 5 (certificacion y posiciones) tampoco, pero esos los quita
+ * Los pasos de informacion y de documento tampoco, pero esos los quita
  * `code_generator_stepper.js`, que es quien sabe de pasos: este script solo
  * mueve clases y atributos de los campos y publica `GEACodeForm.certifying()`
  * para los demas. La validacion de verdad sigue en
@@ -26,7 +26,6 @@
   };
 
   var documentHashField = document.getElementById('documentHashField');
-  var hashAndRandomField = document.getElementById('hashAndRandomField');
   var includeHash = document.getElementById('id_include_document_hash');
   var verificationRow = document.querySelector('[data-verification-option]');
   var verificationInput = verificationRow
@@ -48,14 +47,31 @@
     el.dispatchEvent(new Event('change', { bubbles: true }));
   }
 
+  var hashTouched = !!(includeHash && includeHash.checked);
+
+  if (includeHash) {
+    includeHash.addEventListener('change', function (event) {
+      if (event.isTrusted) {
+        hashTouched = true;
+      }
+    });
+  }
+
   function sync() {
     var certifying = toggle.checked;
 
     setHidden(documentHashField, !certifying);
-    setHidden(hashAndRandomField, !certifying);
 
     if (!certifying && includeHash && includeHash.checked) {
       includeHash.checked = false;
+      fire(includeHash);
+    }
+
+    // Al certificar, el codigo lleva «hash + (secuencia o aleatorio)»: el hash
+    // se marca solo, una vez, y si quien emite lo quita no se le vuelve a
+    // poner. Es una comodidad de pantalla; el servidor no lo exige.
+    if (certifying && includeHash && !hashTouched && !includeHash.checked) {
+      includeHash.checked = true;
       fire(includeHash);
     }
 

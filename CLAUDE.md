@@ -395,8 +395,9 @@ Reglas que se deducen del grafo — respétalas al añadir código:
 | Cotejo de un archivo subido | `certificates/verification.py` |
 | Modelos de certificación y resúmenes AEGIS | `certificates/models.py` |
 | **Algoritmos de certificación** | `internal/code_gen/services/` (ver §4-bis.E) |
-| Generador de códigos, disposiciones, resúmenes | `code_gen/views.py`, `forms.py`, `api.py`, `preview.py` |
-| **Historial de códigos agrupado por resumen** | `code_gen/history.py` — lo que se pagina son ramas, no filas |
+| Generador de códigos (cinco pasos: Referencia → Información → Códigos → Documento → Revisión y generar), disposiciones, resúmenes | `code_gen/views.py`, `forms.py`, `api.py`, `preview.py`; en el navegador `code_generator_text.js` y `stamp_preview.js` (pasos y cuadrícula). El borrador del formulario vive en `sessionStorage` para volver del historial sin perderlo |
+| **Logos del QR de un emisor** (hasta tres, uno predeterminado; sin él, el último subido) | `ExternalIssuerLogoModel` (`certificates/models.py`) + `code_gen:issuer_logos` / `issuer_logo_default` |
+| **Historial de códigos: lista (DataTables en servidor) y agrupado por resumen** | lista: `code_gen/history_api.py` (JSON) + `history.py::apply_filters/search_condition`; agrupado (`?view=tree`): `code_gen/history.py` — lo que se pagina son ramas, no filas |
 | **Si un resumen se puede llevar en un USB** | `code_gen/services/usb_readiness.py` — las cinco condiciones y qué hacer con cada una |
 | **La hora que acredita un bloque de Bitcoin** | `code_gen/services/bitcoin_time.py` — dos exploradores, y solo si coinciden |
 | **Descargar la prueba de un anclaje (.ots / .tsr)** | `certificates/views.py::summary_anchor_proof` |
@@ -647,7 +648,21 @@ Sin build ni SPA. Plantillas Django + Bootstrap 5 por CDN; `templates/raw.html` 
 `templates/dashboard/dashboard_layout_base.html` → página. Las plantillas globales viven en
 `templates/` (no dentro de cada app, salvo `core/index.html`). JS a mano en `public/staticfiles/js/`:
 `stamp_preview.js` y `layout_workspace.js` (editor de disposiciones), `summary_composer.js` (resúmenes),
-`searchable_select.js`, `busy_buttons.js`, `toasts.js`, `simple-datatable.js`.
+`searchable_select.js`, `busy_buttons.js`, `toasts.js`.
+
+**Tablas: DataTables 3** (`datatables_init.js`). Una `<table data-datatable>` se inicializa sola, sin
+tocar JS: la configuración sale de atributos (`data-dt-compact`, `data-dt-export` —lo pinta el servidor
+solo a personal interno—, `data-dt-order="3 desc"`, `data-dt-empty`, `data-dt-filters="2,4"`,
+`data-dt-ajax="<url>"` con `<th data-dt-data>` / `data-dt-no-sort` y, opcional, `data-dt-ajax-params="#form"` (los campos de ese formulario viajan como filtros en cada petición), y `data-dt-fallback` en lo que se
+oculta al inicializar). Los recursos (pdfmake, DataTables 3.1.6 con Buttons, Responsive y
+SearchBuilder, todo con versión exacta e `integrity`) y el diccionario `#dt-i18n` viven en
+`templates/partials/_datatables_assets.html`, que se incluye **una vez** por el bloque `datatables`
+de `raw.html` y solo en páginas con tabla; sin jQuery (el parcial no lo carga; las páginas cuyo JS usa `$` traen el suyo, una vez). Para tablas
+grandes, `apps/common/utils/datatables.py::datatables_response()` es el endpoint JSON del modo
+`data-dt-ajax` (contrato en su docstring). Sin `colspan` en un `tbody`: el «no hay registros» es
+`emptyTable`. Las filas fuera de la página no están en el DOM: los scripts de la página usan
+delegación o el evento `gea:dt-draw`. Pruebas: `utils/tests/test_datatables.py` y, opt-in con
+Node+Playwright, `test_datatables_browser.py`.
 
 ---
 
@@ -675,6 +690,7 @@ Sin build ni SPA. Plantillas Django + Bootstrap 5 por CDN; `templates/raw.html` 
 - PK **UUID** en las entidades de negocio (`AssetModel`, `OfferModel`, `LocationModel`, certificados…); `BigAutoField` en el resto.
 - **Bilingüismo por campos duplicados** `es_*` / `en_*` (no `parler`). Ojo con la inconsistencia de orden: `assets` usa `es_name`/`en_name` pero `assets_location` usa `description_es`/`observations_es`. Sigue el patrón del fichero que estés tocando.
 - **Borrado lógico** con `is_active = False`, no `DELETE`.
+- **Títulos en mayúsculas desde el modelo**: `DocumentVerificationModel.document_title`, `AegisSummaryModel.title` y `CodeRegistrationModel.reference` pasan por `apps/common/utils/normalize.py::normalize_title()` (recorta, colapsa espacios, `upper()` y recorta a `max_length`) en su `save()`. Vale para todo lo que entre, también la API externa; los registros anteriores los convirtieron las migraciones de datos. Una prueba que compare un título lo escribe en mayúsculas — o un `assertNotIn` con el texto original pasa sin comprobar nada.
 
 ### Vistas
 - Todo son **CBVs**. El control de acceso se hace con mixins, no con decoradores:
@@ -896,8 +912,11 @@ DocumentVerificationModel  ─M2M─  UserModel (holders)     (para quiénes se 
                                                            varios; decide qué ven en el
                                                            histórico)
 ExternalIssuerModel              (emisores de la API externa: clave hasheada, cupos, hosts
-                                  del QR, logo. Se une a los documentos por el slug, que
+                                  del QR. Se une a los documentos por el slug, que
                                   va en DocumentVerificationModel.external_issuer; no hay FK)
+ExternalIssuerModel        ─1:N─ ExternalIssuerLogoModel  (logos del QR: máx. 3, uno
+                                                           predeterminado, sin repetir
+                                                           el mismo fichero)
 StampLayoutModel           ─1:N─ StampPlacementModel
 CodeSequenceModel                (contador de la secuencia autónoma)
 CodeRegistrationModel            (traza de cada código emitido)

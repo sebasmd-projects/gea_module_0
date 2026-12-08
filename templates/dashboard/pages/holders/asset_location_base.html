@@ -58,14 +58,14 @@
             </div>
             <div class="card">
                 <div class="card-body">
-                    <table id="asset_and_category_table">
+                    <table id="asset_and_category_table" class="table table-hover align-middle w-100 table-sm" data-datatable data-dt-compact aria-label="{% trans 'Assets' %}">
                         <thead>
                             <tr>
-                                <th>#</th>
-                                <th>{% trans 'Asset Name' %}</th>
-                                <th>{% trans 'Category' %}</th>
-                                <th>{% trans 'Description' %}</th>
-                                <th>{% trans 'Observations' %}</th>
+                                <th scope="col">#</th>
+                                <th scope="col">{% trans 'Asset Name' %}</th>
+                                <th scope="col">{% trans 'Category' %}</th>
+                                <th scope="col">{% trans 'Description' %}</th>
+                                <th scope="col">{% trans 'Observations' %}</th>
                             </tr>
                         </thead>
                         <tbody>
@@ -120,14 +120,4 @@
 {{ form.media.js }}
 {% endblock %}
 
-{% block simple_datatables %}
-<link href="https://cdn.jsdelivr.net/npm/simple-datatables@7.1.2/dist/style.min.css" rel="stylesheet"
-      integrity="sha384-EzKxrZWmuy0y5NOrpvwCmyNwowzqsUTDm4boWHYpRtRLAoYgzlC1vVyViQaPoRPz" crossorigin="anonymous" referrerpolicy="no-referrer">
-{% endblock %}
-
-{% block simple_datatables_js %}
-<script src="https://cdn.jsdelivr.net/npm/simple-datatables@7.1.2/dist/umd/simple-datatables.min.js"
-        integrity="sha384-CskkomWnqJzckLkvHOXUS1csEpaXi3ep0TeBTXzgZb8jfBMAkDnpSdUNSv2CKNml"
-        crossorigin="anonymous" referrerpolicy="no-referrer"></script>
-<script src="{% static 'js/simple-datatable.js' %}"></script>
-{% endblock %}
+{% block datatables %}{% include 'partials/_datatables_assets.html' %}{% endblock datatables %}

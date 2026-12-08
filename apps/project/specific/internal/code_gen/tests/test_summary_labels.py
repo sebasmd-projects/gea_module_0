@@ -63,5 +63,5 @@ class AnchorPageBlockLabelTests(AnchorTestCase):
             HTTP_ACCEPT_LANGUAGE='es',
         )
 
-        self.assertContains(response, '<th>Bloque</th>', html=False)
+        self.assertContains(response, '<th scope="col">Bloque</th>', html=False)
         self.assertNotContains(response, 'Bloqueo')

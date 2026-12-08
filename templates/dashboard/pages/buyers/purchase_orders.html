@@ -48,21 +48,21 @@
                 </div>
                 <div class="card-body">
                     <div id="alerts-container"></div>
-                    <table id="offers_table">
+                    <table id="offers_table" class="table table-hover align-middle w-100" data-datatable aria-label="{% trans 'Purchase Orders' %}" {% if request.user.is_staff or request.user.is_superuser %}data-dt-export{% endif %}>
                         <thead>
                             <tr>
-                                <th>#</th>
-                                <th>{% trans 'Created By' %}</th>
-                                <th>ID</th>
-                                <th>{% trans 'Asset' %}</th>
-                                <th>{% trans 'Description' %}</th>
-                                <th>{% trans 'Quantity Type' %}</th>
-                                <th>{% trans 'Quantity Needed' %}</th>
-                                <th>{% trans 'Created' %}</th>
-                                <th>{% trans 'Country' %}</th>
-                                <th>{% trans 'Purchase order Type' %}</th>
-                                <th>{% trans 'Status' %}</th>
-                                <th>{% trans 'Actions' %}</th>
+                                <th scope="col">#</th>
+                                <th scope="col">{% trans 'Created By' %}</th>
+                                <th scope="col">ID</th>
+                                <th scope="col">{% trans 'Asset' %}</th>
+                                <th scope="col">{% trans 'Description' %}</th>
+                                <th scope="col">{% trans 'Quantity Type' %}</th>
+                                <th scope="col">{% trans 'Quantity Needed' %}</th>
+                                <th scope="col">{% trans 'Created' %}</th>
+                                <th scope="col">{% trans 'Country' %}</th>
+                                <th scope="col">{% trans 'Purchase order Type' %}</th>
+                                <th scope="col">{% trans 'Status' %}</th>
+                                <th scope="col" data-dt-no-sort>{% trans 'Actions' %}</th>
                             </tr>
                         </thead>
                         <tbody>
@@ -96,7 +96,7 @@
                                 {% comment %} Quantity Needed {% endcomment %}
                                 <td>{{ offer.offer_quantity }}</td>
                                 {% comment %} Created {% endcomment %}
-                                <td>{{ offer.created }}</td>
+                                <td data-order="{{ offer.created|date:'c' }}">{{ offer.created }}</td>
                                 {% comment %} Country {% endcomment %}
                                 <td>{{ offer.buyer_country.get_continent_display }} -
                                     {{ offer.buyer_country.es_country_name }}</td>
@@ -142,7 +142,6 @@
                                 </td>
                             </tr>
                             {% endif %}
-                            {% empty %}
                             {% endfor %}
                         </tbody>
                     </table>
@@ -179,15 +178,15 @@
                 <div class="list-group list-group-flush">
                     {% comment %} --- LISTADO DE ACTIVOS --- {% endcomment %}
                     <div class="list-group-item my-3">
-                        <table id="asset_and_category_table">
+                        <table id="asset_and_category_table" class="table table-hover align-middle w-100 table-sm" data-datatable data-dt-empty="{% trans 'No assets found.' %}" data-dt-compact aria-label="{% trans 'Assets' %}">
                             <thead>
                                 <tr>
-                                    <th>#</th>
-                                    <th>{% trans 'Image' %}</th>
-                                    <th>{% trans 'Asset Name' %}</th>
-                                    <th>{% trans 'Category' %}</th>
-                                    <th>{% trans 'Description' %}</th>
-                                    <th>{% trans 'Observations' %}</th>
+                                    <th scope="col">#</th>
+                                    <th scope="col" data-dt-no-sort>{% trans 'Image' %}</th>
+                                    <th scope="col">{% trans 'Asset Name' %}</th>
+                                    <th scope="col">{% trans 'Category' %}</th>
+                                    <th scope="col">{% trans 'Description' %}</th>
+                                    <th scope="col">{% trans 'Observations' %}</th>
                                 </tr>
                             </thead>
                             <tbody>
@@ -236,12 +235,6 @@
                                         {% endif %}
                                     </td>
                                 </tr>
-                                {% empty %}
-                                <tr>
-                                    <td colspan="7" class="text-center text-muted">
-                                        {% trans 'No assets found.' %}
-                                    </td>
-                                </tr>
                                 {% endfor %}
                             </tbody>
                         </table>
@@ -249,12 +242,12 @@
 
                     {% comment %} --- LISTADO DE CATEGORÍAS --- {% endcomment %}
                     <div class="list-group-item my-3">
-                        <table id="categories_table">
+                        <table id="categories_table" class="table table-hover align-middle w-100 table-sm" data-datatable data-dt-empty="{% trans 'No categories found.' %}" data-dt-compact aria-label="{% trans 'Categories' %}">
                             <thead>
                                 <tr>
-                                    <th>#</th>
-                                    <th>{% trans 'Category' %}</th>
-                                    <th>{% trans 'Description' %}</th>
+                                    <th scope="col">#</th>
+                                    <th scope="col">{% trans 'Category' %}</th>
+                                    <th scope="col">{% trans 'Description' %}</th>
                                 </tr>
                             </thead>
                             <tbody>
@@ -276,12 +269,6 @@
                                         {% endif %}
                                     </td>
                                 </tr>
-                                {% empty %}
-                                <tr>
-                                    <td colspan="4" class="text-center text-muted">
-                                        {% trans 'No categories found.' %}
-                                    </td>
-                                </tr>
                                 {% endfor %}
                             </tbody>
                         </table>
@@ -301,9 +288,6 @@
 
 
 {% block body_custom_js %}
-<script src="https://ajax.googleapis.com/ajax/libs/jquery/3.7.1/jquery.min.js"
-        integrity="sha384-1H217gwSVyLSIfaLxHbE7dRb3v4mYCKbpQvzx0cegeju1MVsGrX5xXxAvs/HgeFs"
-        crossorigin="anonymous" referrerpolicy="no-referrer"></script>
 
 {{ form.media.js }}
 
@@ -393,19 +377,20 @@
                 return;
             }
 
-            // Si usas Simple-DataTables y guardaste la instancia global, intenta usarla:
-            // window.offersDT = new simpleDatatables.DataTable(document.getElementById('offers_table'))
-            if (window.offersDT && typeof window.offersDT.rows?.remove === 'function') {
-                // Buscar índice de fila por elemento
-                const idx = Array.from(tr.parentElement.children).indexOf(tr);
-                if (idx >= 0) {
-                    window.offersDT.rows.remove(idx); // quita la fila del datatable
-                    return;
-                }
+            // DataTables guarda las filas fuera de la pagina actual: hay que
+            // quitarla por su API, no del DOM, o reaparece al paginar.
+            const table = document.getElementById('offers_table');
+            if (window.DataTable && window.DataTable.isDataTable(table)) {
+                const api = new window.DataTable.Api(table);
+                api.row(tr).remove();
+                api.rows().every(function (index) {
+                    this.node().cells[0].textContent = index + 1;
+                });
+                api.rows().invalidate('dom').draw(false);
+                return;
             }
 
-            // Sin instancia global: manipulación DOM pura
-            const table = document.getElementById('offers_table');
+            // Sin DataTables (el CDN no respondio): DOM puro.
             tr.parentElement.removeChild(tr);
             reindexTableRows(table);
         }
@@ -486,14 +471,4 @@
 </script>
 {% endblock %}
 
-{% block simple_datatables %}
-<link href="https://cdn.jsdelivr.net/npm/simple-datatables@7.1.2/dist/style.min.css" rel="stylesheet"
-      integrity="sha384-EzKxrZWmuy0y5NOrpvwCmyNwowzqsUTDm4boWHYpRtRLAoYgzlC1vVyViQaPoRPz" crossorigin="anonymous" referrerpolicy="no-referrer">
-{% endblock %}
-
-{% block simple_datatables_js %}
-<script src="https://cdn.jsdelivr.net/npm/simple-datatables@7.1.2/dist/umd/simple-datatables.min.js"
-        integrity="sha384-CskkomWnqJzckLkvHOXUS1csEpaXi3ep0TeBTXzgZb8jfBMAkDnpSdUNSv2CKNml"
-        crossorigin="anonymous" referrerpolicy="no-referrer"></script>
-<script src="{% static 'js/simple-datatable.js' %}"></script>
-{% endblock %}
+{% block datatables %}{% include 'partials/_datatables_assets.html' %}{% endblock datatables %}

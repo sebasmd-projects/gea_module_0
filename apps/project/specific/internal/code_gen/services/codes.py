@@ -21,6 +21,8 @@ from typing import Iterable, List, Optional
 from django.core.exceptions import ValidationError
 from django.utils.translation import gettext_lazy as _
 
+from apps.common.utils.normalize import normalize_title  # noqa: F401
+
 from ..constants import (BARCODE_ALLOWED_RE, BARCODE_FORBIDDEN_CHARS,
                          BARCODE_FORBIDDEN_SUBSTRINGS, BARCODE_MAX_LENGTH,
                          BARCODE_RECOMMENDED_MAX_LENGTH, COMPANY_NIT,
@@ -204,12 +206,24 @@ def short_file_name(filename: str, max_length: int = SHORT_FILE_NAME_MAX) -> str
 def default_document_title(reference: str, filename: str) -> str:
     """
     Titulo del documento cuando el operador no escribe ninguno:
-    `referencia-<nombre-corto-del-archivo>`.
+    `REFERENCIA-<NOMBRE-CORTO-DEL-ARCHIVO>`, en mayusculas como todo titulo.
     """
-    reference = (reference or '').strip()
+    reference = normalize_title(reference)
     short = short_file_name(filename)
     title = '-'.join(part for part in (reference, short) if part)
-    return title[:200]
+    return normalize_title(title)[:200]
+
+
+def add_one_year(day: date) -> date:
+    """
+    La fecha un anio despues. El 29 de febrero cae en el 28: es el ultimo dia
+    de febrero del anio siguiente, que es lo que significa «un anio despues»
+    de un fin de mes (y lo que hace `code_generator_dates.js`).
+    """
+    try:
+        return day.replace(year=day.year + 1)
+    except ValueError:
+        return day.replace(year=day.year + 1, day=28)
 
 
 def build_code_payload(
