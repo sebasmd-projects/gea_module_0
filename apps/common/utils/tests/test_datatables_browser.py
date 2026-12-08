@@ -127,7 +127,8 @@ class DataTablesBrowserTests(OfferFixtureMixin, StaticLiveServerTestCase):
                 self.assertEqual(normal['rows'], 25)
                 self.assertEqual(normal['lengthValue'], '25')
                 self.assertTrue(normal['search'])
-                self.assertTrue(normal['searchBuilder'])
+                # La «Búsqueda avanzada» (SearchBuilder) no se pidió y no sale.
+                self.assertFalse(normal['searchBuilder'])
                 self.assertEqual(normal['buttons'],
                                  ['Copiar', 'CSV', 'PDF', 'Imprimir'])
                 self.assertIn('btn-group-sm', normal['buttonGroupClass'])
@@ -138,18 +139,46 @@ class DataTablesBrowserTests(OfferFixtureMixin, StaticLiveServerTestCase):
                 self.assertIn('Buscar', normal['searchPlaceholder'])
                 self.assertIn('de 60 registros', normal['info'])
 
-                # El paginador, dentro de la ventana.
-                self.assertGreaterEqual(normal['paging']['top'], 0)
+                # Lo que se ve es la tabla, no la tarjeta: la tabla entera
+                # —botones, cabecera, filas y paginador— cabe en la ventana,
+                # se mida desde donde se mida en la pagina...
+                container = normal['container']
                 self.assertLessEqual(
-                    normal['paging']['bottom'], normal['viewport']['h'])
+                    container['bottom'] - container['top'],
+                    normal['viewport']['h'])
+                # ...y el cuerpo no se queda en el minimo (FIT_MIN = 200 px,
+                # fila y media), que es lo que salia cuando la altura se
+                # calculaba desde la posicion de la tabla en la pagina.
+                if size == '1366x768':
+                    self.assertGreater(normal['scrollBody'], 300)
 
             with self.subTest(size=size, mode='compact'):
                 self.assertTrue(compact['initialised'])
                 self.assertLessEqual(compact['rows'], 10)
                 self.assertEqual(compact['buttons'], [])
                 self.assertFalse(compact['length'])
-                self.assertFalse(compact['searchBuilder'])
                 self.assertTrue(compact['search'])
+
+    def test_the_table_fills_the_window_as_the_page_loads(self):
+        """
+        La pagina tal como la ve quien entra, sin desplazarla hasta la tabla.
+
+        La altura se calculaba desde donde empezaba la tabla en la pagina, asi
+        que lo que hubiera encima en la tarjeta se la comia y quedaba fila y
+        media (el minimo, 200 px). Lo que se ve es la tabla entera.
+        """
+        self.make_offers(60)
+
+        result = self.browse(
+            reverse('buyers:buyer_index'), ['#offers_table'],
+            viewports=((1100, 700),), login=self.staff, scroll=False)
+        self.assertEqual(result['errors'], [])
+        table = result['runs']['1100x700']['tables']['#offers_table']
+
+        container = table['container']
+        self.assertLessEqual(
+            container['bottom'] - container['top'], table['viewport']['h'])
+        self.assertGreater(table['scrollBody'], 300)
 
     def test_a_buyer_does_not_get_the_export_buttons(self):
         self.make_offers(3)

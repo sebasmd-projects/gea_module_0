@@ -13,7 +13,7 @@
        pagina ya lo trajo. Las paginas cuyo propio JS usa `$` lo cargan ellas.
     2. pdfmake y sus fuentes, ANTES que DataTables: el boton PDF busca
        `window.pdfMake` al registrarse, no al pulsarlo.
-    3. DataTables + Buttons + HTML5 + Print + Responsive + SearchBuilder, en
+    3. DataTables + Buttons + HTML5 + Print + Responsive, en
        el fichero combinado del constructor de datatables.net (version
        exacta).
     4. El inicializador.
@@ -24,8 +24,8 @@
   CDN: un tercero menos, y siguen el idioma que el usuario eligio.
 {% endcomment %}
 <link rel="stylesheet"
-      href="https://cdn.datatables.net/v/bs5/dt-3.1.6/b-4.1.4/b-html5-4.1.4/b-print-4.1.4/r-4.1.1/sb-2.1.1/datatables.min.css"
-      integrity="sha384-aVbpFr9RqfsU1aVlwY45VsO8LKvN0Ua4xvNCwAwK0zzM4rGTU/v7FfllTVfN8DiN"
+      href="https://cdn.datatables.net/v/bs5/dt-3.1.6/b-4.1.4/b-html5-4.1.4/b-print-4.1.4/r-4.1.1/datatables.min.css"
+      integrity="sha384-eYsmIsJ6gpkUHeNlAKjejNK8lCgqJqHQKi5xHkb9XjaweNLxNWQWdmtbw+UpQ4S2"
       crossorigin="anonymous" referrerpolicy="no-referrer">
 <style>
   {% comment %}
@@ -47,7 +47,7 @@
 <script src="https://cdnjs.cloudflare.com/ajax/libs/pdfmake/0.2.7/vfs_fonts.js"
         integrity="sha384-/RlQG9uf0M2vcTw3CX7fbqgbj/h8wKxw7C3zu9/GxcBPRKOEcESxaxufwRXqzq6n"
         crossorigin="anonymous" referrerpolicy="no-referrer"></script>
-<script src="https://cdn.datatables.net/v/bs5/dt-3.1.6/b-4.1.4/b-html5-4.1.4/b-print-4.1.4/r-4.1.1/sb-2.1.1/datatables.min.js"
-        integrity="sha384-tCEXQ5xd4301LaqTDLCD6vOqegR9pehzCFA399b5shOt/HYNE8KYW8qtoWFqj9Pe"
+<script src="https://cdn.datatables.net/v/bs5/dt-3.1.6/b-4.1.4/b-html5-4.1.4/b-print-4.1.4/r-4.1.1/datatables.min.js"
+        integrity="sha384-KPtJrMBKYmwbkA06nTCwmzQylJiZ/QOLXiSMerOl/t3laykUA1dw7T4S2hzXL/Xo"
         crossorigin="anonymous" referrerpolicy="no-referrer"></script>
 <script src="{% static 'js/datatables_init.js' %}"></script>

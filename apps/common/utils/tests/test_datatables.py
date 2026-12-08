@@ -50,7 +50,7 @@ PASSWORD = 'pw-for-tests-123'
 #: Las versiones que se cargan. Cambiar una es cambiar el `integrity`: esta
 #: prueba existe para que no se cambie una sin la otra.
 PINNED = {
-    'dt': 'dt-3.1.6/b-4.1.4/b-html5-4.1.4/b-print-4.1.4/r-4.1.1/sb-2.1.1',
+    'dt': 'dt-3.1.6/b-4.1.4/b-html5-4.1.4/b-print-4.1.4/r-4.1.1',
     'pdfmake': 'pdfmake/0.2.7',
 }
 
@@ -173,7 +173,7 @@ class PartialTests(SimpleTestCase):
         data = json.loads(match.group(1))
         for key in ('emptyTable', 'info', 'infoEmpty', 'infoFiltered',
                     'lengthMenu', 'zeroRecords', 'searchPlaceholder',
-                    'paginate', 'buttons', 'searchBuilder'):
+                    'paginate', 'buttons'):
             self.assertIn(key, data)
         for key in ('first', 'last', 'next', 'previous'):
             self.assertIn(key, data['paginate'])
@@ -194,7 +194,6 @@ class PartialTests(SimpleTestCase):
 
         self.assertEqual(es['emptyTable'], 'No hay registros para mostrar')
         self.assertEqual(es['paginate']['next'], 'Siguiente')
-        self.assertEqual(es['searchBuilder']['add'], 'Añadir condición')
         self.assertEqual(en['emptyTable'], 'No records to show')
 
     def test_no_untranslated_english_in_spanish(self):
@@ -351,7 +350,9 @@ class PagesTests(WorkflowMixin, TestCase):
             r'id="dt-i18n" type="application/json">(.*?)</script>',
             html, re.S).group(1))
         self.assertEqual(data['emptyTable'], 'No hay registros para mostrar')
-        self.assertIn('Búsqueda avanzada', json.dumps(data, ensure_ascii=False))
+        self.assertEqual(data['paginate']['next'], 'Siguiente')
+        # Sin «Búsqueda avanzada»: SearchBuilder no se pidió y no va.
+        self.assertNotIn('searchBuilder', data)
 
     def test_the_empty_message_travels_with_the_table(self):
         html = self.get('buyers:inventory_view', HTTP_ACCEPT_LANGUAGE='es')

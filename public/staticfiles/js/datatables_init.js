@@ -18,9 +18,8 @@
  *                                       extra en cada peticion; al cambiar o
  *                                       enviar el formulario se vuelve a la
  *                                       pagina 1. Es el sitio de los filtros
- *                                       que SearchBuilder no cubre en servidor
- *   <table data-dt-filters="2,4">       select por columna en vez de
- *                                       SearchBuilder (modo normal)
+ *                                       en modo servidor
+ *   <table data-dt-filters="2,4">       select por columna (modo normal)
  *   cualquier hermano con data-dt-fallback   se oculta al inicializar
  *
  * Si `window.DataTable` no existe (el CDN no respondio) no hace nada y la
@@ -32,6 +31,7 @@
   var RESIZE_DEBOUNCE_MS = 150;
   var FIT_MARGIN = 24;
   var FIT_MIN = 200;
+  var COMPACT_SHARE = 0.4;
 
   function readI18n() {
     var node = document.getElementById('dt-i18n');
@@ -65,20 +65,41 @@
       table.getAttribute('aria-label') || document.title;
   }
 
-  // El paginador nunca por debajo del borde de la ventana. Por tabla: mide su
-  // propio cuerpo con scroll y lo que hay debajo de el.
+  // Lo que tapa una barra fija arriba (la `topnav` del panel).
+  function fixedTop() {
+    var bottom = 0;
+    Array.prototype.forEach.call(
+      document.querySelectorAll('.fixed-top, .sticky-top, .topnav'),
+      function (el) {
+        var position = window.getComputedStyle(el).position;
+        if (position !== 'fixed' && position !== 'sticky') return;
+        var rect = el.getBoundingClientRect();
+        if (rect.top <= 1 && rect.height < window.innerHeight / 2) {
+          bottom = Math.max(bottom, rect.bottom);
+        }
+      }
+    );
+    return bottom;
+  }
+
+  // La tabla entera —botones, buscador, cabecera, filas, informacion y
+  // paginador— cabe en la ventana. Lo que se ajusta es solo el cuerpo con
+  // scroll, y se calcula con lo que ocupa la propia tabla, NO con donde
+  // empieza en la pagina: medirlo desde su posicion dejaba una fila y media
+  // cuando la tarjeta traia algo encima, y lo que tiene que verse es la tabla,
+  // no la tarjeta. La pagina se desplaza hasta ella; dentro, las filas.
   function fit(container, compact) {
     var body = container.querySelector('.dt-scroll-body');
     if (!body) return;
-    var row = body.closest('.dt-layout-row') || body.parentElement;
-    var below = 0;
-    for (var node = row && row.nextElementSibling; node; node = node.nextElementSibling) {
-      below += node.offsetHeight;
+    var chrome = container.getBoundingClientRect().height -
+      body.getBoundingClientRect().height;
+    var filters = container.previousElementSibling;
+    if (filters && filters.classList.contains('dt-column-filters')) {
+      chrome += filters.offsetHeight;
     }
-    var top = body.getBoundingClientRect().top;
-    var cap = window.innerHeight * (compact ? 0.4 : 0.8);
-    var room = window.innerHeight - top - below - FIT_MARGIN;
-    var px = Math.max(FIT_MIN, Math.min(room, cap));
+    var room = window.innerHeight - fixedTop() - chrome - FIT_MARGIN;
+    if (compact) room = Math.min(room, window.innerHeight * COMPACT_SHARE);
+    var px = Math.max(FIT_MIN, room);
     body.setAttribute('data-dt-fit', '');
     body.style.setProperty('--dt-fit-height', Math.round(px) + 'px');
   }
@@ -127,11 +148,9 @@
     var filters = parseIndexes(table.getAttribute('data-dt-filters'));
     var headers = Array.prototype.slice.call(table.querySelectorAll('thead th'));
 
-    var plain = [];       // columnas sin orden ni busqueda
-    var searchable = [];  // para SearchBuilder
+    var plain = [];  // columnas sin orden ni busqueda
     headers.forEach(function (th, index) {
       if (th.hasAttribute('data-dt-no-sort')) plain.push(index);
-      else searchable.push(index);
     });
 
     var language = JSON.parse(JSON.stringify(i18n));
@@ -205,11 +224,6 @@
               Object.assign({ extend: 'print' }, common)
             ]
           }
-        };
-      }
-      if (!ajax && !filters.length && searchable.length) {
-        config.layout.top1 = {
-          searchBuilder: { columns: searchable }
         };
       }
     }

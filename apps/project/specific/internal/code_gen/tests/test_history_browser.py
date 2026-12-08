@@ -116,6 +116,30 @@ class HistoryListBrowserTests(StaticLiveServerTestCase):
         # El operador lleva los botones de exportar.
         self.assertEqual(len(table['buttons']), 4)
 
+    def test_the_filters_above_do_not_shrink_the_table(self):
+        """
+        Los filtros van encima de la tabla y antes le quitaban su altura: la
+        tabla se ajustaba desde donde empezaba en la pagina y se quedaba en
+        fila y media. Lo que se ve es la tabla entera, dentro de la ventana.
+        """
+        # El tamano de la captura con la que se reporto (a esta anchura los
+        # filtros ocupan dos lineas), y la pagina tal como carga: sin
+        # desplazarla hasta la tabla, que es lo que hace quien entra. Con
+        # `scroll` el arnes la sube arriba y dispara un `resize`, y eso
+        # tapaba el fallo.
+        result = self.browse(
+            self.url + '?view=list', ['#history-table'], login=self.staff,
+            viewports=((1100, 700),), scroll=False,
+            after="() => new Promise((r) => setTimeout(r, 1200))")
+
+        self.assertEqual(result['errors'], [])
+        table = result['runs']['1100x700']['tables']['#history-table']
+
+        container = table['container']
+        self.assertLessEqual(
+            container['bottom'] - container['top'], table['viewport']['h'])
+        self.assertGreater(table['scrollBody'], 300)
+
     def test_the_tree_tab_still_shows_without_datatables(self):
         result = self.browse(
             self.url + '?view=tree', ['table'], login=self.staff,
