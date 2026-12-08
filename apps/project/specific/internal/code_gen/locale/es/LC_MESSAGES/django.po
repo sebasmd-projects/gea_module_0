@@ -1327,3 +1327,16 @@ msgstr "Resumen creado. Ahora añade los certificados que contiene."
 
 #~ msgid "Nobody in particular"
 #~ msgstr "Nadie en particular"
+
+#: apps/project/specific/internal/code_gen/views.py
+#, python-format
+msgid "Stamp layout \"%(name)s\" deleted."
+msgstr "Disposición «%(name)s» eliminada."
+
+#: apps/project/specific/internal/code_gen/views.py
+msgid ""
+"It was the default layout. Mark another one as default, or documents without "
+"a layout will use the built-in positions."
+msgstr ""
+"Era la disposición predeterminada. Marca otra como predeterminada, o los "
+"documentos sin disposición usarán las posiciones por defecto."

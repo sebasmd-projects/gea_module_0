@@ -4205,3 +4205,38 @@ msgstr "Este certificado ha sido revocado y ya no es válido."
 
 msgid "Revoked at:"
 msgstr "Revocado el:"
+
+#: templates/dashboard/pages/documents/code_gen/layout_list.html
+#, python-format
+msgid "In use by %(counter)s document"
+msgid_plural "In use by %(counter)s documents"
+msgstr[0] "En uso en %(counter)s documento"
+msgstr[1] "En uso en %(counter)s documentos"
+
+#: templates/dashboard/pages/documents/code_gen/layout_list.html
+#, python-format
+msgid "Used %(counter)s time"
+msgid_plural "Used %(counter)s times"
+msgstr[0] "Usada %(counter)s vez"
+msgstr[1] "Usada %(counter)s veces"
+
+#: templates/dashboard/pages/documents/code_gen/layout_list.html
+#, python-format
+msgid "Delete the layout \"%(name)s\"?"
+msgstr "¿Eliminar la disposición «%(name)s»?"
+
+#: templates/dashboard/pages/documents/code_gen/layout_list.html
+msgid ""
+"It will no longer be offered when generating codes. Documents already "
+"certified with it keep their positions."
+msgstr ""
+"Dejará de ofrecerse al generar códigos. Los documentos ya certificados con "
+"ella conservan sus posiciones."
+
+#: templates/dashboard/pages/documents/code_gen/layout_list.html
+msgid ""
+"It is the default layout: documents without a layout will use the built-in "
+"positions until you mark another one as default."
+msgstr ""
+"Es la disposición predeterminada: los documentos sin disposición usarán las "
+"posiciones por defecto hasta que marques otra como predeterminada."

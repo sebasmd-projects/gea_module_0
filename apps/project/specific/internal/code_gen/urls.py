@@ -4,7 +4,8 @@ from .api import (layout_create, layout_placements, preview_symbols,
                   summary_anchor, summary_issue, summary_members,
                   summary_seal)
 from .views import (CodeDetailView, CodeGeneratorView, CodeHistoryListView,
-                    StampLayoutEditView, StampLayoutListView,
+                    StampLayoutDeleteView, StampLayoutEditView,
+                    StampLayoutListView,
                     SummaryComposerView, SummaryCreateView, SummaryListView,
                     SummaryUSBExportView)
 
@@ -44,6 +45,11 @@ urlpatterns = [
         "generate/layouts/<int:pk>/",
         StampLayoutEditView.as_view(),
         name="layout_edit"
+    ),
+    path(
+        "generate/layouts/<int:pk>/delete/",
+        StampLayoutDeleteView.as_view(),
+        name="layout_delete"
     ),
     # JSON: GET lee las posiciones, PATCH las reemplaza.
     path(

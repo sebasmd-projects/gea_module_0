@@ -5,7 +5,7 @@ import logging
 from django.contrib import messages
 from django.contrib.auth.mixins import LoginRequiredMixin, UserPassesTestMixin
 from django.core.exceptions import ValidationError
-from django.db.models import Q
+from django.db.models import Count, Q
 from django.http import HttpResponse
 from django.shortcuts import get_object_or_404, redirect
 from django.urls import reverse, reverse_lazy
@@ -639,11 +639,64 @@ class StampLayoutListView(InternalToolAccessMixin, ListView):
     paginate_by = 25
 
     def get_queryset(self):
+        # Solo las activas: eliminar una disposicion es desactivarla
+        # (borrado logico), y los documentos ya certificados con ella
+        # conservan la referencia.
+        #
+        # `in_use` son los documentos activos que la usan hoy; `times_used`,
+        # todos los que se han certificado con ella, tambien los ya retirados.
         return (
             StampLayoutModel.objects
+            .filter(is_active=True)
             .prefetch_related('placements')
+            .annotate(
+                in_use=Count(
+                    'documents',
+                    filter=Q(documents__is_active=True),
+                    distinct=True,
+                ),
+                times_used=Count('documents', distinct=True),
+            )
             .order_by('-is_default', 'name')
         )
+
+
+class StampLayoutDeleteView(InternalToolAccessMixin, View):
+    """
+    Elimina una disposicion: la desactiva, no la borra.
+
+    Los documentos certificados con ella guardan la referencia
+    (`DocumentVerificationModel.stamp_layout`), y un `DELETE` de verdad la
+    dejaria en `NULL` por el `SET_NULL`: se perderia en que posiciones se
+    estampo cada uno. Si era la predeterminada deja de serlo, y se avisa,
+    porque los documentos sin disposicion elegida usaran entonces las
+    posiciones por defecto del motor.
+    """
+
+    http_method_names = ['post']
+
+    def post(self, request, pk):
+        layout = get_object_or_404(StampLayoutModel, pk=pk, is_active=True)
+        was_default = layout.is_default
+
+        layout.is_active = False
+        layout.is_default = False
+        layout.save(update_fields=['is_active', 'is_default', 'updated'])
+
+        messages.success(
+            request,
+            _('Stamp layout "%(name)s" deleted.') % {'name': layout.name},
+        )
+
+        if was_default:
+            messages.warning(
+                request,
+                _('It was the default layout. Mark another one as default, '
+                  'or documents without a layout will use the built-in '
+                  'positions.'),
+            )
+
+        return redirect('code_gen:layout_list')
 
 
 class StampLayoutEditView(InternalToolAccessMixin, TemplateView):
