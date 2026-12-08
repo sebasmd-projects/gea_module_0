@@ -55,10 +55,10 @@ class GeneratorPostTestCase(TestCase):
         data = {
             'reference': 'Prueba de simbolo suelto',
             'description': '',
-            'custom_text_input': '',
             # Los cuatro segmentos, deliberadamente sin marcar.
             'include_nit': '',
-            'include_initials_sequence': '',
+            'include_initials': '',
+            'include_sequence': '',
             'initials': '',
             'include_document_hash': '',
             'hash_fragment_length': 16,

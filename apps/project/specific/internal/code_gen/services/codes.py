@@ -182,6 +182,36 @@ def derive_initials(reference: str, max_length: int = 6) -> str:
     return ''.join(word[0] for word in words)[:max_length]
 
 
+#: Largo maximo del nombre corto de un archivo dentro del titulo por defecto.
+SHORT_FILE_NAME_MAX = 40
+
+
+def short_file_name(filename: str, max_length: int = SHORT_FILE_NAME_MAX) -> str:
+    """
+    Nombre corto de un archivo para usarlo en un titulo: sin extension, en
+    minusculas, sin tildes, con guiones y cortado en `max_length`.
+
+    "Informe Final (v2).PDF" -> "informe-final-v2". Se refleja en
+    `code_generator_form.js` para el `placeholder`: si cambias una, cambia la
+    otra.
+    """
+    stem = str(filename or '').replace('\\', '/').rsplit('/', 1)[-1]
+    stem = stem.rsplit('.', 1)[0] if '.' in stem else stem
+    cleaned = re.sub(r'[^a-z0-9]+', '-', strip_accents(stem).lower())
+    return cleaned.strip('-')[:max_length].strip('-')
+
+
+def default_document_title(reference: str, filename: str) -> str:
+    """
+    Titulo del documento cuando el operador no escribe ninguno:
+    `referencia-<nombre-corto-del-archivo>`.
+    """
+    reference = (reference or '').strip()
+    short = short_file_name(filename)
+    title = '-'.join(part for part in (reference, short) if part)
+    return title[:200]
+
+
 def build_code_payload(
     *,
     include_nit: bool = False,

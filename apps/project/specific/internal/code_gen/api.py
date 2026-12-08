@@ -805,6 +805,8 @@ def preview_symbols(request):
             concreto.
         ``qr_payload`` contenido real del QR, para el mismo motivo. Sin el,
             el QR de muestra sigue apuntando a ``PUBLIC_BASE_URL``.
+        ``text``       ``0`` dibuja el Code128 sin su texto debajo (lo pinta la
+            pagina en HTML). Por defecto lo lleva, como al estampar.
     """
     if not _is_internal(request.user):
         return _forbidden()
@@ -823,8 +825,134 @@ def preview_symbols(request):
             barcode_length=length,
             barcode_payload=(request.GET.get('payload') or '').strip(),
             qr_payload=(request.GET.get('qr_payload') or '').strip(),
+            barcode_text=request.GET.get('text') != '0',
         ),
         'length': length,
         'min_length': BARCODE_SAMPLE_MIN_LENGTH,
         'max_length': BARCODE_SAMPLE_MAX_LENGTH,
     })
+
+
+# ==========================================================
+# Pantalla del generador: titulares y emisores
+# ==========================================================
+
+#: Cuentas por pagina en la lista doble de «Emitido para». Corto a proposito:
+#: la lista se busca, no se recorre, y cada pagina es una peticion.
+HOLDERS_PAGE_SIZE = 20
+
+
+@require_http_methods(['GET'])
+def holder_search(request):
+    """
+    Busca cuentas para «Emitido para», paginado.
+
+    Las mismas que la pantalla permitia elegir antes --cuentas activas, por
+    nombre de usuario--, pero a peticion: volcarlas todas en el HTML no escala,
+    y el listado entero de usuarios no tiene por que viajar con cada carga del
+    formulario. Se busca por usuario, nombre y apellido, **nunca por correo**:
+    va cifrado y un `icontains` sobre el devuelve cero siempre.
+
+    Parametros de consulta: ``q`` (texto) y ``page`` (desde 1).
+    """
+    if not _is_internal(request.user):
+        return _forbidden()
+
+    from django.core.paginator import Paginator
+    from django.db.models import Q
+
+    from apps.project.common.users.models import UserModel
+
+    from .forms import holder_label
+
+    text = (request.GET.get('q') or '').strip()[:100]
+
+    queryset = UserModel.objects.filter(is_active=True)
+
+    if text:
+        queryset = queryset.filter(
+            Q(username__icontains=text)
+            | Q(first_name__icontains=text)
+            | Q(last_name__icontains=text)
+        )
+
+    page = Paginator(
+        queryset.order_by('username'), HOLDERS_PAGE_SIZE
+    ).get_page(request.GET.get('page'))
+
+    return JsonResponse({
+        'results': [
+            {'id': str(user.pk), 'label': holder_label(user)}
+            for user in page.object_list
+        ],
+        'page': page.number,
+        'num_pages': page.paginator.num_pages,
+        'has_next': page.has_next(),
+        'total': page.paginator.count,
+    })
+
+
+@require_http_methods(['POST'])
+def issuer_create(request):
+    """
+    Da de alta un emisor externo desde el generador, **sin clave**.
+
+    La clave se genera en el admin y se muestra una sola vez; crearla aqui
+    obligaria a mostrarla en esta pantalla, o a guardarla recuperable. Sin
+    clave el emisor no puede autenticarse (`check_key` falla), asi que dar de
+    alta uno para elegirlo en un certificado no le abre ninguna puerta a la API.
+
+    Responde **404** a quien no puede, no 403: es la misma razon por la que el
+    admin lo hace --un 403 confirmaria que la ruta existe--. Y no devuelve ni la
+    clave ni su hash: ni existen todavia.
+    """
+    from django.http import Http404
+
+    from apps.project.specific.documents.certificates.models import \
+        ExternalIssuerModel
+
+    from .access import is_operator
+    from .forms import ExternalIssuerQuickForm
+
+    permission = '%s.add_%s' % (
+        ExternalIssuerModel._meta.app_label,
+        ExternalIssuerModel._meta.model_name,
+    )
+
+    if not (is_operator(request.user) and request.user.has_perm(permission)):
+        raise Http404
+
+    body, error = _parse_body(request)
+    if error:
+        return error
+
+    if not isinstance(body, dict):
+        return JsonResponse(
+            {'detail': str(_('Malformed JSON body.'))}, status=400
+        )
+
+    form = ExternalIssuerQuickForm(body)
+
+    if not form.is_valid():
+        return JsonResponse(
+            {
+                'detail': str(_('The issuer could not be created.')),
+                'errors': {
+                    field: [str(message) for message in messages]
+                    for field, messages in form.errors.items()
+                },
+            },
+            status=400
+        )
+
+    issuer = form.save()
+
+    return JsonResponse(
+        {
+            'detail': str(_('Issuer created.')),
+            'slug': issuer.slug,
+            'name': issuer.name,
+            'label': str(issuer),
+        },
+        status=201
+    )

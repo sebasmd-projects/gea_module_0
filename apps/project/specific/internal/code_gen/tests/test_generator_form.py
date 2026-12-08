@@ -66,8 +66,8 @@ class TestTheGeneratorPageRenders(TestCase):
         """
         html = self.client.get(self.url).content.decode('utf-8')
 
-        identification_start = html.index('Identification')
-        certification_start = html.index('Document certification')
+        identification_start = html.index('id="stepTitle-identification"')
+        certification_start = html.index('id="stepTitle-certification"')
 
         certify_checkbox_at = html.index('id="id_certify_document"')
 
@@ -104,9 +104,9 @@ class TestTheGeneratorPageRenders(TestCase):
         self.assertIn('code_generator_segments.js', html)
         self.assertIn('code_generator_live_preview.js', html)
         self.assertIn('id="codeSegmentsCard"', html)
-        self.assertIn('id="id_barcode_content"', html)
+        self.assertIn('id="id_barcode_content_0"', html)
         self.assertIn('id="id_barcode_custom_value"', html)
-        self.assertIn('id="id_qr_logo_mode"', html)
+        self.assertIn('id="id_qr_logo_mode_0"', html)
         self.assertIn('id="id_qr_logo_image"', html)
 
     def test_no_segment_is_preselected(self):
@@ -118,7 +118,7 @@ class TestTheGeneratorPageRenders(TestCase):
         html = self.client.get(self.url).content.decode('utf-8')
 
         for field_id in (
-            'id_include_nit', 'id_include_initials_sequence',
+            'id_include_nit', 'id_include_initials', 'id_include_sequence',
             'id_include_date', 'id_include_random_code',
         ):
             fragment = html[html.index(f'id="{field_id}"') - 200:

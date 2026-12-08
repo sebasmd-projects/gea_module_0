@@ -1,6 +1,7 @@
 from django.urls import path
 
-from .api import (layout_create, layout_placements, preview_symbols,
+from .api import (holder_search, issuer_create, layout_create,
+                  layout_placements, preview_symbols,
                   summary_anchor, summary_issue, summary_members,
                   summary_seal)
 from .views import (CodeDetailView, CodeGeneratorView, CodeHistoryListView,
@@ -15,6 +16,18 @@ urlpatterns = [
         "generate/code/",
         CodeGeneratorView.as_view(),
         name="code_generate"
+    ),
+
+    # JSON de la pantalla del generador: titulares y emisores externos.
+    path(
+        "generate/code/holders/",
+        holder_search,
+        name="holder_search"
+    ),
+    path(
+        "generate/code/issuers/",
+        issuer_create,
+        name="issuer_create"
     ),
 
     # Historial: el resultado de cada generacion en una URL permanente.
