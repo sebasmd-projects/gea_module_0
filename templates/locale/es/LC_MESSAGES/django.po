@@ -1963,8 +1963,8 @@ msgid "Enter the document details to verify."
 msgstr "Ingrese los detalles del documento a verificar."
 
 #: templates/dashboard/pages/certificates/documents/aegis_documents/certificate_input.html:77
-msgid "The two checks below are not the same."
-msgstr "Las dos comprobaciones de abajo no son la misma."
+msgid "The two checks above are not the same."
+msgstr "Las dos comprobaciones de arriba no son la misma."
 
 #: templates/dashboard/pages/certificates/documents/aegis_documents/certificate_input.html:82
 msgid ""
@@ -4188,6 +4188,81 @@ msgstr "Página"
 msgid "Issued by:"
 msgstr "Emitido por:"
 
+msgid "Add external issuer"
+msgstr "Agregar emisor externo"
+
+msgid "Add issuer"
+msgstr "Agregar emisor"
+
+msgid "Create issuer"
+msgstr "Crear emisor"
+
+msgid "Fix the following before continuing:"
+msgstr "Corrige lo siguiente antes de continuar:"
+
+msgid "Form steps"
+msgstr "Pasos del formulario"
+
+msgid "Load more"
+msgstr "Cargar más"
+
+msgid "Name or username"
+msgstr "Nombre o usuario"
+
+msgid "No users match."
+msgstr "Ningún usuario coincide."
+
+msgid "Nobody selected yet."
+msgstr "Todavía no hay nadie seleccionado."
+
+msgid "Positions on the document"
+msgstr "Posiciones sobre el documento"
+
+msgid "Search results"
+msgstr "Resultados de la búsqueda"
+
+msgid "Search users"
+msgstr "Buscar usuarios"
+
+msgid "Searching…"
+msgstr "Buscando…"
+
+msgid "Selected"
+msgstr "Seleccionados"
+
+msgid "Selected users"
+msgstr "Usuarios seleccionados"
+
+msgid "The issuer could not be created. Check your connection and try again."
+msgstr "No se pudo crear el emisor. Revisa tu conexión e inténtalo de nuevo."
+
+msgid "The key is generated afterwards, from the admin. Until then this issuer cannot use the API."
+msgstr "La clave se genera después, desde el admin. Hasta entonces este emisor no puede usar la API."
+
+msgid "The selected segments form the composed text, joined in this order:"
+msgstr "Los segmentos elegidos forman el texto compuesto, unidos en este orden:"
+
+msgid "The users could not be loaded."
+msgstr "No se pudieron cargar los usuarios."
+
+msgid "Visible text"
+msgstr "Texto visible"
+
+msgid "completed"
+msgstr "completado"
+
+msgid "current step"
+msgstr "paso actual"
+
+msgid "initials"
+msgstr "iniciales"
+
+msgid "not started"
+msgstr "sin empezar"
+
+msgid "sequence"
+msgstr "secuencia"
+
 #~ msgid "Drag a box to move it; the offsets update as you go."
 #~ msgstr ""
 #~ "Arrastre un resumen para moverla; los desplazamientos se actualizan sobre "
@@ -4205,3 +4280,57 @@ msgstr "Este certificado ha sido revocado y ya no es válido."
 
 msgid "Revoked at:"
 msgstr "Revocado el:"
+
+#: templates/dashboard/pages/documents/code_gen/layout_list.html
+#, python-format
+msgid "In use by %(counter)s document"
+msgid_plural "In use by %(counter)s documents"
+msgstr[0] "En uso en %(counter)s documento"
+msgstr[1] "En uso en %(counter)s documentos"
+
+#: templates/dashboard/pages/documents/code_gen/layout_list.html
+#, python-format
+msgid "Used %(counter)s time"
+msgid_plural "Used %(counter)s times"
+msgstr[0] "Usada %(counter)s vez"
+msgstr[1] "Usada %(counter)s veces"
+
+#: templates/dashboard/pages/documents/code_gen/layout_list.html
+#, python-format
+msgid "Delete the layout \"%(name)s\"?"
+msgstr "¿Eliminar la disposición «%(name)s»?"
+
+#: templates/dashboard/pages/documents/code_gen/layout_list.html
+msgid ""
+"It will no longer be offered when generating codes. Documents already "
+"certified with it keep their positions."
+msgstr ""
+"Dejará de ofrecerse al generar códigos. Los documentos ya certificados con "
+"ella conservan sus posiciones."
+
+#: templates/dashboard/pages/documents/code_gen/layout_list.html
+msgid ""
+"It is the default layout: documents without a layout will use the built-in "
+"positions until you mark another one as default."
+msgstr ""
+"Es la disposición predeterminada: los documentos sin disposición usarán las "
+"posiciones por defecto hasta que marques otra como predeterminada."
+
+#: templates/dashboard/pages/certificates/documents/aegis_documents/summary_anchor.html
+msgctxt "bitcoin"
+msgid "Block"
+msgstr "Bloque"
+
+#: templates/dashboard/pages/documents/code_gen/summary_list.html
+#: templates/dashboard/pages/documents/code_gen/code_history.html
+msgctxt "aegis summary"
+msgid "Group"
+msgstr "Agrupar"
+
+#: templates/dashboard/pages/documents/code_gen/summary_list.html
+msgid "Anchoring and blockchain"
+msgstr "Anclaje y blockchain"
+
+#: templates/dashboard/pages/documents/code_gen/summary_list.html
+msgid "View summary"
+msgstr "Ver resumen"

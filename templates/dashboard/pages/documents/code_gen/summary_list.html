@@ -56,14 +56,23 @@
                     <td class="text-end">
                       <a class="btn btn-outline-primary btn-sm"
                          href="{% url 'code_gen:summary_compose' item.pk %}">
-                        {% trans 'Compose' %}
+                        {% trans 'Group' context 'aegis summary' %}
                       </a>
                       {% if item.master_hash %}
                         <a class="btn btn-outline-dark btn-sm"
                            href="{% url 'certificates:summary_anchor' item.pk %}">
-                          {% trans 'Anchor' %}
+                          {% trans 'Anchoring and blockchain' %}
                         </a>
                       {% endif %}
+                      {% comment %}
+                        La pagina publica del resumen (/verify/aegis/summary/<id>/),
+                        en pestaña nueva como el resto de enlaces de verificar.
+                      {% endcomment %}
+                      <a class="btn btn-outline-secondary btn-sm"
+                         href="{% url 'certificates:summary_detail' item.pk %}"
+                         target="_blank" rel="noopener noreferrer">
+                        {% trans 'View summary' %}
+                      </a>
                     </td>
                   </tr>
                 {% endfor %}

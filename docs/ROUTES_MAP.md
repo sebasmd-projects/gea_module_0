@@ -255,9 +255,12 @@ El paso `contact` cambia de formulario según `user_type` (`BuyerContactForm` vs
 | `generate/code/` | `code_gen:code_generate` | `CodeGeneratorView` | `is_staff` o `is_superuser` |
 | `generate/code/history/` | `code_gen:code_history` | `CodeHistoryListView` | `is_staff` o `is_superuser` |
 | `generate/code/<int:pk>/` | `code_gen:code_detail` | `CodeDetailView` | `is_staff` o `is_superuser` |
+| `generate/code/holders/` | `code_gen:holder_search` | `api.holder_search` (GET, paginado) | `is_staff` o `is_superuser`; 403 al resto |
+| `generate/code/issuers/` | `code_gen:issuer_create` | `api.issuer_create` (**POST**, alta sin clave) | personal interno **y** `certificates.add_externalissuermodel`; **404** al resto |
 | `generate/layouts/` | `code_gen:layout_list` | `StampLayoutListView` | `is_staff` o `is_superuser` |
 | `generate/layouts/new/` | `code_gen:layout_create` | `StampLayoutEditView` | `is_staff` o `is_superuser` |
 | `generate/layouts/<int:pk>/` | `code_gen:layout_edit` | `StampLayoutEditView` | `is_staff` o `is_superuser` |
+| `generate/layouts/<int:pk>/delete/` | `code_gen:layout_delete` | `StampLayoutDeleteView` (**POST**, borrado lógico) | `is_staff` o `is_superuser` |
 | `generate/layouts/<int:pk>/placements/` | `code_gen:layout_placements` | `api.layout_placements` (GET / **PATCH**) | `is_staff` o `is_superuser` |
 | `generate/layouts/save/` | `code_gen:layout_create_api` | `api.layout_create` (**POST**) | `is_staff` o `is_superuser` |
 
@@ -284,9 +287,9 @@ El paso `contact` cambia de formulario según `user_type` (`BuyerContactForm` vs
 two_factor:  login, setup, qr, setup_complete, backup_tokens, profile, disable
 core:        index, health_check, privacy, terms
 utils:       set_language, attack_path
-code_gen:    code_generate, code_history, code_detail, layout_list,
-             layout_create, layout_edit, layout_placements,
-             layout_create_api
+code_gen:    code_generate, code_history, code_detail, holder_search,
+             issuer_create, layout_list, layout_create, layout_edit,
+             layout_delete, layout_placements, layout_create_api
 certificates: certificates_landing,
               input_employee_verification_ipcon, detail_employee_verification_ipcon,
               input_document_verification_aegis, detail_document_verification_aegis

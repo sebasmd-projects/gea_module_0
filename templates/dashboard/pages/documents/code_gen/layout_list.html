@@ -45,13 +45,23 @@
         {% for layout in layouts %}
           <div class="col-lg-4 col-md-6 mb-4">
             <div class="card h-100">
-              <div class="card-header d-flex justify-content-between align-items-center">
-                <span class="text-truncate">{{ layout.name }}</span>
-                {% if layout.is_default %}
-                  <span class="badge bg-success">{% trans 'Default' %}</span>
-                {% elif not layout.is_active %}
-                  <span class="badge bg-secondary">{% trans 'Inactive' %}</span>
-                {% endif %}
+              <div class="card-header">
+                <div class="d-flex justify-content-between align-items-center">
+                  <span class="text-truncate">{{ layout.name }}</span>
+                  {% if layout.is_default %}
+                    <span class="badge bg-success">{% trans 'Default' %}</span>
+                  {% endif %}
+                </div>
+                {% comment %}
+                  En uso: documentos activos que la usan hoy. Usada: todos los
+                  que se han certificado con ella, tambien los ya retirados.
+                  Los dos van escritos, no solo en color.
+                {% endcomment %}
+                <div class="small text-muted mt-1">
+                  {% blocktrans count counter=layout.in_use|default:0 %}In use by {{ counter }} document{% plural %}In use by {{ counter }} documents{% endblocktrans %}
+                  &middot;
+                  {% blocktrans count counter=layout.times_used|default:0 %}Used {{ counter }} time{% plural %}Used {{ counter }} times{% endblocktrans %}
+                </div>
               </div>
 
               <div class="card-body">
@@ -73,12 +83,50 @@
                 </p>
               </div>
 
-              <div class="card-footer">
-                <a class="btn btn-outline-primary btn-sm w-100"
+              <div class="card-footer d-grid gap-2">
+                <a class="btn btn-outline-primary btn-sm"
                    href="{% url 'code_gen:layout_edit' layout.pk %}">
                   {% trans 'Edit and preview' %}
                 </a>
+                <button type="button" class="btn btn-outline-danger btn-sm"
+                        data-bs-toggle="modal"
+                        data-bs-target="#deleteLayout{{ layout.pk }}">
+                  {% trans 'Delete' %}
+                </button>
               </div>
+            </div>
+          </div>
+
+          <div class="modal fade" id="deleteLayout{{ layout.pk }}" tabindex="-1"
+               aria-labelledby="deleteLayoutTitle{{ layout.pk }}" aria-hidden="true">
+            <div class="modal-dialog modal-dialog-centered">
+              <form class="modal-content" method="post"
+                    action="{% url 'code_gen:layout_delete' layout.pk %}">
+                {% csrf_token %}
+                <div class="modal-header">
+                  <h2 class="modal-title h5" id="deleteLayoutTitle{{ layout.pk }}">
+                    {% blocktrans with name=layout.name %}Delete the layout "{{ name }}"?{% endblocktrans %}
+                  </h2>
+                  <button type="button" class="btn-close" data-bs-dismiss="modal"
+                          aria-label="{% trans 'Close' %}"></button>
+                </div>
+                <div class="modal-body small">
+                  <p class="mb-2">
+                    {% trans 'It will no longer be offered when generating codes. Documents already certified with it keep their positions.' %}
+                  </p>
+                  {% if layout.is_default %}
+                    <p class="mb-0 text-danger">
+                      {% trans 'It is the default layout: documents without a layout will use the built-in positions until you mark another one as default.' %}
+                    </p>
+                  {% endif %}
+                </div>
+                <div class="modal-footer">
+                  <button type="button" class="btn btn-light" data-bs-dismiss="modal">
+                    {% trans 'Cancel' %}
+                  </button>
+                  <button type="submit" class="btn btn-danger">{% trans 'Delete' %}</button>
+                </div>
+              </form>
             </div>
           </div>
         {% endfor %}

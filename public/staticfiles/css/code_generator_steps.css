@@ -1,0 +1,119 @@
+/*
+ * /generate/code/ por pasos (js/code_generator_stepper.js), la lista doble de
+ * titulares y la vista previa del codigo de barras.
+ *
+ * El color nunca va solo: el paso actual lleva ademas un numero relleno y
+ * negrita, el hecho una marca, y los tres tienen su estado escrito para
+ * lectores de pantalla.
+ */
+
+.gea-steps {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 0.5rem;
+  list-style: none;
+  margin: 0;
+  padding: 0;
+}
+
+.gea-step {
+  display: inline-flex;
+  align-items: center;
+  gap: 0.5rem;
+  padding: 0.35rem 0.75rem 0.35rem 0.4rem;
+  border: 1px solid var(--bs-border-color, #dee2e6);
+  border-radius: 2rem;
+  background: var(--bs-body-bg, #fff);
+  color: var(--bs-body-color, #212529);
+  font-size: 0.875rem;
+  line-height: 1.2;
+}
+
+.gea-step:hover {
+  border-color: var(--bs-primary, #0d6efd);
+}
+
+.gea-step:focus-visible {
+  outline: 3px solid var(--bs-primary, #0d6efd);
+  outline-offset: 2px;
+}
+
+.gea-step__n {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  min-width: 1.6rem;
+  height: 1.6rem;
+  border: 2px solid currentColor;
+  border-radius: 50%;
+  font-weight: 600;
+  font-size: 0.8rem;
+}
+
+.is-current .gea-step {
+  border: 2px solid var(--bs-primary, #0d6efd);
+  font-weight: 700;
+}
+
+.is-current .gea-step__n {
+  background: var(--bs-primary, #0d6efd);
+  border-color: var(--bs-primary, #0d6efd);
+  color: #fff;
+}
+
+.is-done .gea-step__n {
+  border-style: double;
+  border-width: 4px;
+}
+
+/* Opciones que cuelgan de una casilla: sangradas bajo ella. */
+.gea-suboptions {
+  margin: 0.5rem 0 0 1.5rem;
+}
+
+.gea-suboptions legend {
+  float: none;
+  width: auto;
+}
+
+/* Lista doble de titulares */
+.gea-picker__list {
+  max-height: 14rem;
+  overflow-y: auto;
+  border: 1px solid var(--bs-border-color, #dee2e6);
+  border-radius: 0.375rem;
+}
+
+.gea-picker__list:empty {
+  display: none;
+}
+
+/* Vista previa del codigo de barras: sobre blanco siempre. El PNG es
+   transparente y de trazo negro, y sobre un tema oscuro no se leeria. */
+.gea-barcode-preview {
+  background: #fff;
+  color: #000;
+  border: 1px solid var(--bs-border-color, #dee2e6);
+  border-radius: 0.375rem;
+  padding: 0.75rem 0.5rem 0.5rem;
+}
+
+.gea-barcode-preview img {
+  max-height: 110px;
+}
+
+.gea-barcode-preview__caption {
+  margin-top: 0.25rem;
+  font-family: var(--bs-font-monospace, monospace);
+  font-size: 0.95rem;
+  letter-spacing: 0.04em;
+  overflow-wrap: anywhere;
+}
+
+.gea-visible-text {
+  white-space: pre-wrap;
+  overflow-wrap: anywhere;
+  padding: 0.5rem 0.75rem;
+  border: 1px solid var(--bs-border-color, #dee2e6);
+  border-radius: 0.375rem;
+}

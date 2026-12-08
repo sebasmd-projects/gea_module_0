@@ -1325,5 +1325,81 @@ msgstr "Disposición de estampado guardada."
 msgid "Summary created. Now add the certificates it gathers."
 msgstr "Resumen creado. Ahora añade los certificados que contiene."
 
+msgid "Add QR code"
+msgstr "Agregar QR"
+
+msgid "Add barcode (Code128)"
+msgstr "Agregar código de barras (Code128)"
+
+msgid "Add document hash"
+msgstr "Agregar hash del documento"
+
+msgid "Add random code"
+msgstr "Agregar código aleatorio"
+
+msgid "Automatic sequence"
+msgstr "Secuencia automática"
+
+msgid "Both make the code unique, so by default only one is allowed. With the date and the NIT as well, the code gets too long."
+msgstr "Los dos vuelven único el código, así que por defecto solo se permite uno. Con la fecha y el NIT además, el código queda demasiado largo."
+
+msgid "Composed text"
+msgstr "Texto compuesto"
+
+msgid "Custom URL or text"
+msgstr "URL o texto personalizado"
+
+msgid "Filled in from the reference when ticked; you can edit them."
+msgstr "Al marcarla se rellenan a partir de la referencia; puedes editarlas."
+
+msgid "GEA institutional logo"
+msgstr "Logo institucional GEA"
+
+msgid "Issuer created."
+msgstr "Emisor creado."
+
+msgid "No external issuer"
+msgstr "Sin emisor externo"
+
+msgid "Only a generic document can carry an external issuer."
+msgstr "Solo un documento genérico puede llevar un emisor externo."
+
+msgid "Optional. If left empty, \"reference-short-file-name\" is used."
+msgstr "Opcional. Si se deja vacío, se usa «referencia-nombre-corto-del-archivo»."
+
+msgid "Optional. Shown on the public page as \"Issued by\"."
+msgstr "Opcional. Se muestra en la página pública como «Emitido por»."
+
+msgid "Reference initials"
+msgstr "Iniciales de la referencia"
+
+msgid "The document hash and the random code do the same job: choose one, or tick \"Use the hash and the random code at the same time\"."
+msgstr "El hash del documento y el código aleatorio cumplen la misma función: elige uno, o marca «Usar hash y código aleatorio a la vez»."
+
+msgid "The issuer could not be created."
+msgstr "No se pudo crear el emisor."
+
+msgid "URL of the certified public document"
+msgstr "URL al documento público certificado"
+
+msgid "Use the hash and the random code at the same time"
+msgstr "Usar hash y código aleatorio a la vez"
+
+msgid "reference-short-file-name"
+msgstr "referencia-nombre-corto-del-archivo"
+
 #~ msgid "Nobody in particular"
 #~ msgstr "Nadie en particular"
+
+#: apps/project/specific/internal/code_gen/views.py
+#, python-format
+msgid "Stamp layout \"%(name)s\" deleted."
+msgstr "Disposición «%(name)s» eliminada."
+
+#: apps/project/specific/internal/code_gen/views.py
+msgid ""
+"It was the default layout. Mark another one as default, or documents without "
+"a layout will use the built-in positions."
+msgstr ""
+"Era la disposición predeterminada. Marca otra como predeterminada, o los "
+"documentos sin disposición usarán las posiciones por defecto."

@@ -3,22 +3,22 @@
  * dibuja lo que se esta configurando, no solo una muestra generica, y esta
  * siempre visible: no depende de "Certificar documento".
  *
- * (El banco de trabajo de "Placements over the document", mas abajo, es
- * otra cosa: solo tiene sentido con un PDF delante para colocar los codigos
- * encima, y por eso sigue escondido hasta certificar. Esta tarjeta no monta
- * ningun PDF ni posiciones, solo los dos simbolos.)
+ * Tres bloques:
+ *   - "Barcode": el Code128 con su texto legible debajo;
+ *   - "Visible text": el texto exacto que lleva el codigo de barras;
+ *   - "QR code".
  *
  * Lo que se puede reflejar exacto, sin pedirle nada al servidor con efectos
  * secundarios:
- *   - el texto del barcode, cuando "Barcode content" es "A custom text";
- *   - el contenido del QR, cuando "QR content" es "A custom URL or text".
+ *   - el texto del barcode, cuando es "Custom text";
+ *   - el contenido del QR, cuando es "Custom URL or text".
  *
- * Lo que compone "Code segments" (NIT, iniciales+secuencia, hash del
- * documento, fecha, codigo aleatorio) se aproxima con un relleno del mismo
- * ANCHO que tendra el segmento real -- la secuencia autonoma y el codigo
- * aleatorio no se pueden adelantar sin reservar un valor de verdad en el
- * servidor, y el hash depende de un archivo que puede ni haberse subido
- * todavia. La fecha si es exacta: no depende de nada del servidor.
+ * Lo que compone "Segments" (NIT, iniciales, secuencia, hash del documento,
+ * fecha, codigo aleatorio) se aproxima con un relleno del mismo ANCHO que
+ * tendra el segmento real -- la secuencia autonoma y el codigo aleatorio no se
+ * pueden adelantar sin reservar un valor de verdad en el servidor, y el hash
+ * depende de un archivo que puede ni haberse subido todavia. La fecha si es
+ * exacta: no depende de nada del servidor.
  */
 (function () {
   'use strict';
@@ -34,6 +34,9 @@
   var sequencePad = parseInt(card.getAttribute('data-sequence-pad'), 10) || 8;
 
   var barcodeWrap = document.getElementById('barcodePreviewWrap');
+  var visibleTextWrap = document.getElementById('visibleTextWrap');
+  var visibleText = document.getElementById('visibleTextPreview');
+  var barcodeCaption = document.getElementById('barcodePreviewCaption');
   var qrWrap = document.getElementById('qrPreviewWrap');
   var barcodeImg = document.getElementById('barcodePreviewImg');
   var qrImg = document.getElementById('qrPreviewImg');
@@ -49,6 +52,11 @@
   function fieldValue(id) {
     var field = byId(id);
     return field ? (field.value || '').trim() : '';
+  }
+
+  function radioValue(name) {
+    var field = document.querySelector('input[name="' + name + '"]:checked');
+    return field ? field.value : '';
   }
 
   function fieldChecked(id) {
@@ -100,20 +108,18 @@
       segments.push(companyNit);
     }
 
-    var customText = fieldValue('id_custom_text_input');
-    if (customText) {
-      segments.push(customText);
-    }
+    // Iniciales y secuencia son dos opciones, pero en el codigo forman un
+    // solo segmento unido por "_" (`services.codes.build_code_payload`).
+    var initials = fieldChecked('id_include_initials')
+      ? (fieldValue('id_initials') || deriveInitials(fieldValue('id_reference')))
+      : '';
+    var sequence = fieldChecked('id_include_sequence')
+      ? filler(sequencePad, '0')
+      : '';
+    var identity = [initials, sequence].filter(Boolean).join('_');
 
-    if (fieldChecked('id_include_initials_sequence')) {
-      var initials = fieldValue('id_initials') ||
-        deriveInitials(fieldValue('id_reference'));
-      var sequence = filler(sequencePad, '0');
-      var identity = [initials, sequence].filter(Boolean).join('_');
-
-      if (identity) {
-        segments.push(identity);
-      }
+    if (identity) {
+      segments.push(identity);
     }
 
     if (fieldChecked('id_include_document_hash')) {
@@ -137,7 +143,7 @@
     var composed = composedPreviewPayload();
 
     var barcodeEnabled = fieldChecked('id_generate_barcode');
-    var barcodeContent = fieldValue('id_barcode_content') || 'COMPOSED';
+    var barcodeContent = radioValue('barcode_content') || 'COMPOSED';
     var barcodePayload = '';
 
     if (barcodeEnabled) {
@@ -147,7 +153,7 @@
     }
 
     var qrEnabled = fieldChecked('id_generate_qr');
-    var qrContent = fieldValue('id_qr_content') || 'VERIFICATION';
+    var qrContent = radioValue('qr_content') || 'VERIFICATION';
     var qrPayload = '';
 
     if (qrEnabled) {
@@ -172,6 +178,20 @@
     if (barcodeWrap) {
       barcodeWrap.classList.toggle('d-none', !payloads.barcodeEnabled);
     }
+    if (visibleTextWrap) {
+      visibleTextWrap.classList.toggle('d-none', !payloads.barcodeEnabled);
+    }
+
+    // El texto legible debajo del codigo y el texto exacto son lo mismo que
+    // lleva el barcode: se actualizan al momento, sin esperar a la imagen.
+    var text = payloads.barcodePayload;
+
+    if (barcodeCaption) {
+      barcodeCaption.textContent = text;
+    }
+    if (visibleText) {
+      visibleText.textContent = text || '—';
+    }
     if (qrWrap) {
       qrWrap.classList.toggle('d-none', !payloads.qrEnabled);
     }
@@ -192,7 +212,8 @@
     pending = window.setTimeout(function () {
       pending = null;
 
-      var query = [];
+      // Sin el texto dentro de la imagen: se pinta debajo, en HTML.
+      var query = ['text=0'];
 
       if (payloads.barcodePayload) {
         query.push('payload=' + encodeURIComponent(payloads.barcodePayload));
@@ -220,6 +241,12 @@
 
           if (barcodeImg && symbols.BARCODE) {
             barcodeImg.src = symbols.BARCODE.src;
+
+            // Lo que dice el pie es lo que la imagen codifica de verdad: con
+            // el texto aun vacio, la muestra con la que se dibuja.
+            if (barcodeCaption && symbols.BARCODE.payload) {
+              barcodeCaption.textContent = symbols.BARCODE.payload;
+            }
           }
           if (qrImg && symbols.QR) {
             qrImg.src = symbols.QR.src;
@@ -233,23 +260,12 @@
     }, 350);
   }
 
-  var watchedIds = [
-    'id_reference', 'id_custom_text_input',
-    'id_include_nit', 'id_include_initials_sequence', 'id_initials',
-    'id_include_document_hash', 'id_hash_fragment_length',
-    'id_include_date', 'id_include_random_code', 'id_random_code_length',
-    'id_generate_barcode', 'id_barcode_content', 'id_barcode_custom_value',
-    'id_generate_qr', 'id_qr_content', 'id_qr_custom_value',
-  ];
+  // Un solo escuchador sobre el formulario: los radios y las casillas que
+  // otros scripts marcan o desmarcan tambien disparan `change`.
+  var form = card.closest('form') || document;
 
-  watchedIds.forEach(function (id) {
-    var field = byId(id);
-
-    if (field) {
-      field.addEventListener('input', scheduleUpdate);
-      field.addEventListener('change', scheduleUpdate);
-    }
-  });
+  form.addEventListener('input', scheduleUpdate);
+  form.addEventListener('change', scheduleUpdate);
 
   scheduleUpdate();
 }());

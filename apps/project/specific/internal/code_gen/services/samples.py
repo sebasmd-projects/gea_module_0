@@ -144,7 +144,8 @@ def qr_sample(payload: str = '') -> dict:
 
 def barcode_sample(
     length: int = BARCODE_SAMPLE_DEFAULT_LENGTH,
-    payload: str = ''
+    payload: str = '',
+    write_text: bool = True
 ) -> dict:
     """
     Code128 de ejemplo.
@@ -152,6 +153,11 @@ def barcode_sample(
     Con ``payload`` se dibuja el codigo real del documento; sin el, una carga
     de la longitud pedida. La diferencia importa: cuantos mas caracteres, mas
     estrecha es cada barra y mas alargado sale el simbolo.
+
+    ``write_text=False`` deja las barras solas, sin el texto que Code128
+    imprime debajo: es para la tarjeta de vista previa de /generate/code/, que
+    pone ese texto en HTML, legible, en vez de dentro de una imagen que se
+    reduce hasta no poder leerse.
     """
     if payload:
         try:
@@ -169,7 +175,9 @@ def barcode_sample(
         note = _('Real code for this document.')
 
     return _symbol(
-        render_barcode_png(payload, transparent=True),
+        render_barcode_png(
+            payload, transparent=True, options={'write_text': write_text}
+        ),
         payload=payload,
         note=note,
     )
@@ -180,7 +188,8 @@ def sample_symbols(
     barcode_length: int = BARCODE_SAMPLE_DEFAULT_LENGTH,
     barcode_payload: str = '',
     qr_payload: str = '',
-    anchor_payload: str = ''
+    anchor_payload: str = '',
+    barcode_text: bool = True
 ) -> dict:
     """
     Un simbolo por tipo de codigo, con lo real cuando lo hay.
@@ -193,7 +202,7 @@ def sample_symbols(
     verificacion y el otro a la del anclaje. Comparten aspecto, pero no
     contenido, y en un QR el contenido cambia la densidad del dibujo.
     """
-    code = barcode_sample(barcode_length, barcode_payload)
+    code = barcode_sample(barcode_length, barcode_payload, barcode_text)
 
     return {
         # Las claves son los valores de CodeKindChoices, no sus nombres.

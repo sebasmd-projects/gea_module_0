@@ -323,6 +323,9 @@ class TestTheActionsAreTheOperatorsOnly(HolderTestCase):
         AegisSummaryDocumentModel.objects.create(
             summary=self.summary, document=self.de_ana, code='AEGIS-1')
 
+    def compose_url(self):
+        return reverse('code_gen:summary_compose', args=[self.summary.pk])
+
     def page(self, user):
         self.client.force_login(user)
 
@@ -334,7 +337,9 @@ class TestTheActionsAreTheOperatorsOnly(HolderTestCase):
     def test_a_holder_gets_no_compose_and_no_usb(self):
         html = self.page(self.ana)
 
-        self.assertNotIn('Compose', html)
+        # El enlace, no la etiqueta: el boton paso de «Compose» a «Group», y
+        # buscar el texto viejo dejaba esta prueba pasando sin mirar nada.
+        self.assertNotIn('href="%s"' % self.compose_url(), html)
         self.assertNotIn('Export to USB', html)
         self.assertNotIn('Not ready to export', html)
 
@@ -393,7 +398,7 @@ class TestTheActionsAreTheOperatorsOnly(HolderTestCase):
     def test_the_operator_keeps_all_three(self):
         html = self.page(self.operator)
 
-        self.assertIn('Compose', html)
+        self.assertIn('href="%s"' % self.compose_url(), html)
         self.assertIn('Generate a new code', html)
 
     def test_the_holder_still_sees_which_summary_it_belongs_to(self):
