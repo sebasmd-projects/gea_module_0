@@ -1,15 +1,14 @@
 /*
- * code_generator_certify.js — que se ve en /generate/code/ segun se elija
+ * code_generator_certify.js — que cambia en /generate/code/ segun se elija
  * "Certificar documento" en Identificacion.
  *
- * El hash del documento (segmentos del codigo), la URL publica de
- * verificacion (simbolos) y la tarjeta entera de certificacion -- con las
- * posiciones sobre el documento, al final de la pagina -- no significan nada
- * sin un archivo que certificar. Antes se veian siempre, aunque nadie hubiera
- * marcado la casilla; ahora la casilla es la que decide, y este script solo
- * mueve clases y atributos, nunca logica de negocio: la validacion de verdad
- * sigue en `CodeGeneratorForm.clean()`, que exige exactamente lo mismo en el
- * servidor.
+ * El hash del documento (segmentos del codigo) y la URL publica de
+ * verificacion (simbolos) no significan nada sin un archivo que certificar.
+ * Los pasos 4 y 5 (certificacion y posiciones) tampoco, pero esos los quita
+ * `code_generator_stepper.js`, que es quien sabe de pasos: este script solo
+ * mueve clases y atributos de los campos y publica `GEACodeForm.certifying()`
+ * para los demas. La validacion de verdad sigue en
+ * `CodeGeneratorForm.clean()`, que exige exactamente lo mismo en el servidor.
  */
 (function () {
   'use strict';
@@ -20,13 +19,18 @@
     return;
   }
 
-  var certificationCard = document.getElementById('certificationCard');
+  var api = window.GEACodeForm = window.GEACodeForm || {};
+
+  api.certifying = function () {
+    return toggle.checked;
+  };
+
   var documentHashField = document.getElementById('documentHashField');
-  var stampWorkspace = document.getElementById('layoutWorkspace');
+  var hashAndRandomField = document.getElementById('hashAndRandomField');
   var includeHash = document.getElementById('id_include_document_hash');
-  var qrContent = document.getElementById('id_qr_content');
-  var verificationOption = qrContent
-    ? qrContent.querySelector('option[value="VERIFICATION"]')
+  var verificationRow = document.querySelector('[data-verification-option]');
+  var verificationInput = verificationRow
+    ? verificationRow.querySelector('input[type="radio"]')
     : null;
 
   function setHidden(el, hidden) {
@@ -35,54 +39,59 @@
     }
   }
 
-  function repaintStampWorkspace() {
-    // El lienzo de la vista previa mide el ancho disponible al construirse
-    // (`clientWidth`), y `display:none` da 0: iniciado mientras la seccion
-    // estaba oculta, se queda mas estrecho de lo que le toca. Un segundo
-    // repintado, ya visible, es lo que corrige eso. `requestAnimationFrame`
-    // espera a que el navegador aplique el cambio de clase antes de medir.
-    if (!stampWorkspace || !window.GEAStampPreview) {
-      return;
-    }
+  // Si fue este script quien cambio el QR a "Composed text" al desmarcar la
+  // certificacion, volver a marcarla lo devuelve a la URL publica, que es lo
+  // que el operador habia elegido (es el valor por defecto del formulario).
+  var autoSwitched = false;
 
-    var root = stampWorkspace.querySelector('[data-gea-preview]');
-    var instance = root && window.GEAStampPreview.instance(root);
-
-    if (!instance) {
-      return;
-    }
-
-    window.requestAnimationFrame(function () {
-      instance.render();
-    });
+  function fire(el) {
+    el.dispatchEvent(new Event('change', { bubbles: true }));
   }
 
   function sync() {
     var certifying = toggle.checked;
 
-    setHidden(certificationCard, !certifying);
     setHidden(documentHashField, !certifying);
-    setHidden(stampWorkspace, !certifying);
+    setHidden(hashAndRandomField, !certifying);
 
-    if (certifying) {
-      repaintStampWorkspace();
-    } else {
-      if (includeHash) {
-        includeHash.checked = false;
-      }
-
-      if (qrContent && qrContent.value === 'VERIFICATION') {
-        qrContent.value = 'CODE';
-      }
+    if (!certifying && includeHash && includeHash.checked) {
+      includeHash.checked = false;
+      fire(includeHash);
     }
 
-    if (verificationOption) {
+    if (verificationRow) {
       // La opcion no vale sin certificar (`CodeGeneratorForm.clean()` la
-      // rechaza igual), asi que ni se ofrece: `hidden` la quita de la lista
-      // desplegable, `disabled` impide dejarla seleccionada por teclado.
-      verificationOption.hidden = !certifying;
-      verificationOption.disabled = !certifying;
+      // rechaza igual), asi que ni se ofrece: `d-none` la quita de la vista y
+      // `disabled` impide dejarla marcada por teclado.
+      setHidden(verificationRow, !certifying);
+
+      if (verificationInput) {
+        verificationInput.disabled = !certifying;
+
+        if (!certifying && verificationInput.checked) {
+          var fallback = document.querySelector(
+            'input[name="qr_content"][value="CODE"]'
+          );
+
+          if (fallback) {
+            fallback.checked = true;
+            autoSwitched = true;
+            fire(fallback);
+          }
+        } else if (certifying && autoSwitched) {
+          autoSwitched = false;
+
+          var current = document.querySelector('input[name="qr_content"]:checked');
+
+          if (current && current.value === 'CODE') {
+            verificationInput.checked = true;
+            fire(verificationInput);
+          }
+        }
+      }
     }
+
+    document.dispatchEvent(new CustomEvent('gea:certify-changed'));
   }
 
   toggle.addEventListener('change', sync);
