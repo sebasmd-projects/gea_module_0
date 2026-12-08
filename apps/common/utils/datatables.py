@@ -204,9 +204,6 @@ def datatables_response(
 
 def interface_strings() -> dict:
     """Los textos que DataTables y sus extensiones muestran, en el idioma activo."""
-    def logic(zero, many):
-        return {'0': zero, '_': many}
-
     return {
         'emptyTable': _('No records to show'),
         'info': _('Showing _START_ to _END_ of _TOTAL_ records'),
@@ -242,58 +239,6 @@ def interface_strings() -> dict:
             'copySuccess': {
                 '_': _('%d rows copied'),
                 '1': _('1 row copied'),
-            },
-        },
-        'searchBuilder': {
-            'add': _('Add condition'),
-            'button': logic(_('Advanced search'),
-                            _('Advanced search (%d)')),
-            'clearAll': _('Clear all'),
-            'condition': _('Condition'),
-            'data': _('Column'),
-            'deleteTitle': _('Delete filter'),
-            'leftTitle': _('Outdent'),
-            'rightTitle': _('Indent'),
-            'logicAnd': _('And'),
-            'logicOr': _('Or'),
-            'title': logic(_('Advanced search'), _('Advanced search (%d)')),
-            'value': _('Value'),
-            'valueJoiner': _('and'),
-            'conditions': {
-                'string': {
-                    'contains': _('Contains'),
-                    'empty': _('Empty'),
-                    'endsWith': _('Ends with'),
-                    'equals': _('Equals'),
-                    'not': _('Not'),
-                    'notContains': _('Does not contain'),
-                    'notEmpty': _('Not empty'),
-                    'notEndsWith': _('Does not end with'),
-                    'notStartsWith': _('Does not start with'),
-                    'startsWith': _('Starts with'),
-                },
-                'num': {
-                    'between': _('Between'),
-                    'empty': _('Empty'),
-                    'equals': _('Equals'),
-                    'gt': _('Greater than'),
-                    'gte': _('Greater than or equal to'),
-                    'lt': _('Less than'),
-                    'lte': _('Less than or equal to'),
-                    'not': _('Not'),
-                    'notBetween': _('Not between'),
-                    'notEmpty': _('Not empty'),
-                },
-                'date': {
-                    'after': _('After'),
-                    'before': _('Before'),
-                    'between': _('Between'),
-                    'empty': _('Empty'),
-                    'equals': _('Equals'),
-                    'not': _('Not'),
-                    'notBetween': _('Not between'),
-                    'notEmpty': _('Not empty'),
-                },
             },
         },
     }

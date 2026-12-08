@@ -654,8 +654,13 @@ Sin build ni SPA. Plantillas Django + Bootstrap 5 por CDN; `templates/raw.html` 
 tocar JS: la configuración sale de atributos (`data-dt-compact`, `data-dt-export` —lo pinta el servidor
 solo a personal interno—, `data-dt-order="3 desc"`, `data-dt-empty`, `data-dt-filters="2,4"`,
 `data-dt-ajax="<url>"` con `<th data-dt-data>` / `data-dt-no-sort` y, opcional, `data-dt-ajax-params="#form"` (los campos de ese formulario viajan como filtros en cada petición), y `data-dt-fallback` en lo que se
-oculta al inicializar). Los recursos (pdfmake, DataTables 3.1.6 con Buttons, Responsive y
-SearchBuilder, todo con versión exacta e `integrity`) y el diccionario `#dt-i18n` viven en
+oculta al inicializar). Sin «Búsqueda avanzada» (SearchBuilder): no se pidió y ni siquiera va en el
+paquete. **La altura**: la tabla entera —botones, cabecera, filas, información y paginador— cabe en
+la ventana, y se calcula con lo que ocupa la propia tabla, **no con dónde empieza en la página**:
+medirla desde su posición dejaba fila y media cuando la tarjeta traía filtros encima. Las pruebas de
+navegador que lo fijan miden con `scroll=False`, porque el arnés, al subir la tabla arriba y disparar
+un `resize`, tapaba justo ese fallo. Los recursos (pdfmake, DataTables 3.1.6 con Buttons y
+Responsive, todo con versión exacta e `integrity`) y el diccionario `#dt-i18n` viven en
 `templates/partials/_datatables_assets.html`, que se incluye **una vez** por el bloque `datatables`
 de `raw.html` y solo en páginas con tabla; sin jQuery (el parcial no lo carga; las páginas cuyo JS usa `$` traen el suyo, una vez). Para tablas
 grandes, `apps/common/utils/datatables.py::datatables_response()` es el endpoint JSON del modo
