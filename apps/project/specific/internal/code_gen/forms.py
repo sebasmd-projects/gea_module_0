@@ -11,6 +11,7 @@ from .constants import (CERTIFIABLE_EXTENSIONS, HASH_B64_DEFAULT_LENGTH,
                         MAX_UPLOAD_BYTES, RANDOM_CODE_DEFAULT_LENGTH,
                         RANDOM_CODE_MAX_LENGTH, RANDOM_CODE_MIN_LENGTH)
 from .models import QRLogoModeChoices, StampLayoutModel, StampPlacementModel
+from .services.codes import default_document_title
 
 
 QR_CONTENT_VERIFICATION = 'VERIFICATION'
@@ -20,10 +21,10 @@ QR_CONTENT_CUSTOM = 'CUSTOM'
 QR_CONTENT_CHOICES = (
     (
         QR_CONTENT_VERIFICATION,
-        _('Public verification URL (requires certifying a document)')
+        _('URL of the certified public document')
     ),
-    (QR_CONTENT_CODE, _('The generated code itself')),
-    (QR_CONTENT_CUSTOM, _('A custom URL or text')),
+    (QR_CONTENT_CUSTOM, _('Custom URL or text')),
+    (QR_CONTENT_CODE, _('Composed text')),
 )
 
 #: Igual que el QR: el codigo de barras puede llevar el codigo compuesto en
@@ -34,8 +35,8 @@ BARCODE_CONTENT_COMPOSED = 'COMPOSED'
 BARCODE_CONTENT_CUSTOM = 'CUSTOM'
 
 BARCODE_CONTENT_CHOICES = (
-    (BARCODE_CONTENT_COMPOSED, _('The code composed below (Code segments)')),
-    (BARCODE_CONTENT_CUSTOM, _('A custom text')),
+    (BARCODE_CONTENT_COMPOSED, _('Composed text')),
+    (BARCODE_CONTENT_CUSTOM, _('Custom text')),
 )
 
 #: Alias de los valores de `QRLogoModeChoices`, para no repetir la cadena
@@ -44,6 +45,27 @@ QR_LOGO_DEFAULT = QRLogoModeChoices.DEFAULT
 QR_LOGO_NONE = QRLogoModeChoices.NONE
 QR_LOGO_CUSTOM = QRLogoModeChoices.CUSTOM
 
+#: Los tres modos del logo del QR, en el orden en que se ofrecen. Se escriben
+#: aqui y no se toman de `QRLogoModeChoices.choices` porque la pantalla es de
+#: botones de radio y las etiquetas del modelo estan redactadas para un
+#: desplegable.
+QR_LOGO_CHOICES = (
+    (QR_LOGO_CUSTOM, _('Custom image')),
+    (QR_LOGO_DEFAULT, _('GEA institutional logo')),
+    (QR_LOGO_NONE, _('No logo')),
+)
+
+
+def holder_label(user) -> str:
+    """Como se nombra a un titular en la lista doble: nombre y usuario."""
+    full_name = (user.get_full_name() or '').strip()
+    return f'{full_name} ({user.username})' if full_name else user.username
+
+
+#: Valor de `DocumentCertificateTypeChoices.GENERIC`, sin importar el modelo
+#: al cargar el modulo (los imports de `certificates` van dentro de funciones).
+DOCUMENT_TYPE_GENERIC = 'GENERIC'
+
 
 class CodeGeneratorForm(forms.Form):
     """
@@ -51,7 +73,7 @@ class CodeGeneratorForm(forms.Form):
 
     Los checkboxes componen el codigo en el orden canonico:
 
-        NIT · texto libre · INICIALES_SECUENCIA · HASH · FECHA · ALEATORIO
+        NIT · INICIALES · SECUENCIA · HASH · FECHA · ALEATORIO
     """
 
     # ------------------------------------------------------------------
@@ -80,18 +102,6 @@ class CodeGeneratorForm(forms.Form):
         )
     )
 
-    custom_text_input = forms.CharField(
-        label=_('Custom text'),
-        max_length=100,
-        required=False,
-        widget=forms.TextInput(
-            attrs={
-                'class': 'form-control',
-                'placeholder': _('Free text added to the code'),
-            }
-        )
-    )
-
     # ------------------------------------------------------------------
     # Segmentos del codigo
     # ------------------------------------------------------------------
@@ -101,12 +111,11 @@ class CodeGeneratorForm(forms.Form):
         help_text=_('Adds the tax ID of the firm at the beginning.')
     )
 
-    include_initials_sequence = forms.BooleanField(
-        label=_('Certificate initials + autonomous sequence'),
+    include_initials = forms.BooleanField(
+        label=_('Reference initials'),
         required=False,
         help_text=_(
-            'Non-consecutive and non-repeating sequence, reserved by the '
-            'platform.'
+            'Filled in from the reference when ticked; you can edit them.'
         )
     )
 
@@ -122,8 +131,17 @@ class CodeGeneratorForm(forms.Form):
         )
     )
 
+    include_sequence = forms.BooleanField(
+        label=_('Automatic sequence'),
+        required=False,
+        help_text=_(
+            'Non-consecutive and non-repeating sequence, reserved by the '
+            'platform.'
+        )
+    )
+
     include_document_hash = forms.BooleanField(
-        label=_('Document hash'),
+        label=_('Add document hash'),
         required=False,
         help_text=_(
             'Requires uploading the document. The code carries the base64 '
@@ -146,8 +164,22 @@ class CodeGeneratorForm(forms.Form):
     )
 
     include_random_code = forms.BooleanField(
-        label=_('Unique random code'),
+        label=_('Add random code'),
         required=False,
+    )
+
+    #: El hash y el codigo aleatorio hacen lo mismo: volver unico el codigo.
+    #: Con fecha y NIT, llevar los dos lo deja demasiado largo para un
+    #: Code128 legible, asi que por defecto son excluyentes y hay que decir
+    #: expresamente que se quieren los dos. La regla vive en `clean()`: una
+    #: que solo estuviera en el JS no seria una regla.
+    allow_hash_and_random = forms.BooleanField(
+        label=_('Use the hash and the random code at the same time'),
+        required=False,
+        help_text=_(
+            'Both make the code unique, so by default only one is allowed. '
+            'With the date and the NIT as well, the code gets too long.'
+        )
     )
 
     random_code_length = forms.IntegerField(
@@ -163,7 +195,7 @@ class CodeGeneratorForm(forms.Form):
     # Simbolos
     # ------------------------------------------------------------------
     generate_barcode = forms.BooleanField(
-        label=_('Generate barcode (Code128)'),
+        label=_('Add barcode (Code128)'),
         required=False,
         initial=True,
         help_text=_(
@@ -177,7 +209,7 @@ class CodeGeneratorForm(forms.Form):
         required=False,
         choices=BARCODE_CONTENT_CHOICES,
         initial=BARCODE_CONTENT_COMPOSED,
-        widget=forms.Select(attrs={'class': 'form-select'})
+        widget=forms.RadioSelect(attrs={'class': 'form-check-input'})
     )
 
     barcode_custom_value = forms.CharField(
@@ -193,7 +225,7 @@ class CodeGeneratorForm(forms.Form):
     )
 
     generate_qr = forms.BooleanField(
-        label=_('Generate QR code'),
+        label=_('Add QR code'),
         required=False,
         initial=True
     )
@@ -203,7 +235,7 @@ class CodeGeneratorForm(forms.Form):
         required=False,
         choices=QR_CONTENT_CHOICES,
         initial=QR_CONTENT_VERIFICATION,
-        widget=forms.Select(attrs={'class': 'form-select'})
+        widget=forms.RadioSelect(attrs={'class': 'form-check-input'})
     )
 
     qr_custom_value = forms.CharField(
@@ -224,13 +256,9 @@ class CodeGeneratorForm(forms.Form):
     qr_logo_mode = forms.ChoiceField(
         label=_('QR logo'),
         required=False,
-        choices=QRLogoModeChoices.choices,
+        choices=QR_LOGO_CHOICES,
         initial=QRLogoModeChoices.DEFAULT,
-        widget=forms.Select(attrs={'class': 'form-select'}),
-        help_text=_(
-            'The institutional favicon is embedded in the center of every QR '
-            'by default. It can be removed or swapped for another image.'
-        )
+        widget=forms.RadioSelect(attrs={'class': 'form-check-input'}),
     )
 
     qr_logo_image = forms.ImageField(
@@ -270,13 +298,36 @@ class CodeGeneratorForm(forms.Form):
         label=_('Document title'),
         max_length=200,
         required=False,
-        widget=forms.TextInput(attrs={'class': 'form-control'})
+        widget=forms.TextInput(
+            attrs={
+                'class': 'form-control',
+                'placeholder': _('reference-short-file-name'),
+            }
+        ),
+        help_text=_(
+            'Optional. If left empty, "reference-short-file-name" is used.'
+        )
     )
 
     certificate_type = forms.ChoiceField(
         label=_('Certificate type'),
         required=False,
-        widget=forms.Select(attrs={'class': 'form-select'})
+        widget=forms.RadioSelect(attrs={'class': 'form-check-input'})
+    )
+
+    #: Solo para un documento generico: es quien lo emitio, y sale impreso en
+    #: la pagina publica ("Emitido por"). Se guarda el slug, no una clave
+    #: ajena (`DocumentVerificationModel.external_issuer`).
+    external_issuer = forms.ModelChoiceField(
+        label=_('External issuer'),
+        required=False,
+        queryset=None,
+        to_field_name='slug',
+        empty_label=_('No external issuer'),
+        widget=forms.Select(attrs={'class': 'form-select'}),
+        help_text=_(
+            'Optional. Shown on the public page as "Issued by".'
+        )
     )
 
     #: Para quien se emite. Opcional y puede ser mas de uno: hay certificados
@@ -292,7 +343,10 @@ class CodeGeneratorForm(forms.Form):
         # importar el modulo y se quedaria con la lista de usuarios de ese
         # momento.
         queryset=None,
-        widget=forms.SelectMultiple(attrs={'class': 'form-select'}),
+        # El `<select>` no se ve: es lo que viaja en el envio. La lista doble
+        # la pinta `holders_picker.js` encima, y busca por el servidor en vez
+        # de volcar todas las cuentas en el HTML.
+        widget=forms.SelectMultiple(attrs={'hidden': True}),
         help_text=_(
             'The users this certificate is for. They will see it in their '
             'own history, read-only.'
@@ -351,6 +405,40 @@ class CodeGeneratorForm(forms.Form):
             .order_by('username')
         )
 
+        # El queryset de arriba valida; no se vuelca entero en el HTML. Al
+        # widget solo le llegan los ya elegidos --los que vuelven tras un error
+        # del servidor--, que es lo que la lista doble necesita para pintarse.
+        chosen = []
+
+        if self.is_bound:
+            getlist = getattr(self.data, 'getlist', None)
+            chosen = (
+                getlist('holders') if getlist
+                else list(self.data.get('holders') or [])
+            )
+
+        selected = []
+
+        if chosen:
+            try:
+                selected = list(
+                    self.fields['holders'].queryset.filter(pk__in=chosen)
+                )
+            except (ValueError, ValidationError):
+                selected = []
+
+        self.fields['holders'].widget.choices = [
+            (str(user.pk), holder_label(user)) for user in selected
+        ]
+
+        from apps.project.specific.documents.certificates.models import \
+            ExternalIssuerModel
+
+        self.fields['external_issuer'].queryset = (
+            ExternalIssuerModel.objects.filter(is_active=True)
+            .order_by('name')
+        )
+
         # Que es y donde se ve: sale impreso en la pagina publica de
         # verificacion, asi que no es una etiqueta interna.
         self.fields['certificate_type'].help_text = _(
@@ -404,13 +492,48 @@ class CodeGeneratorForm(forms.Form):
                 )
 
             if not cleaned.get('document_title'):
-                cleaned['document_title'] = cleaned.get('reference', '')[:200]
+                cleaned['document_title'] = default_document_title(
+                    cleaned.get('reference', ''),
+                    getattr(source_file, 'name', ''),
+                )
+
+            if not cleaned.get('certificate_type'):
+                cleaned['certificate_type'] = (
+                    self.fields['certificate_type'].initial
+                )
 
             if not cleaned.get('issued_at'):
                 cleaned['issued_at'] = timezone.localdate()
 
+        # Excluyentes por defecto: hacen lo mismo (volver unico el codigo).
+        if (
+            cleaned.get('include_document_hash')
+            and cleaned.get('include_random_code')
+            and not cleaned.get('allow_hash_and_random')
+        ):
+            self.add_error(
+                'include_random_code',
+                _(
+                    'The document hash and the random code do the same job: '
+                    'choose one, or tick "Use the hash and the random code at '
+                    'the same time".'
+                )
+            )
+
+        if (
+            cleaned.get('external_issuer')
+            and cleaned.get('certificate_type') != DOCUMENT_TYPE_GENERIC
+        ):
+            self.add_error(
+                'external_issuer',
+                _('Only a generic document can carry an external issuer.')
+            )
+
         if not cleaned.get('generate_barcode') and not cleaned.get('generate_qr'):
-            raise ValidationError(
+            # Del campo, no del formulario: asi el paso de simbolos es el que
+            # se abre cuando el servidor devuelve este error.
+            self.add_error(
+                'generate_barcode',
                 _('Select at least one symbol to generate: barcode or QR.')
             )
 
@@ -460,7 +583,11 @@ class CodeGeneratorForm(forms.Form):
 
         qr_logo_mode = cleaned.get('qr_logo_mode') or QR_LOGO_DEFAULT
 
-        if qr_logo_mode == QR_LOGO_CUSTOM and not cleaned.get('qr_logo_image'):
+        if (
+            cleaned.get('generate_qr')
+            and qr_logo_mode == QR_LOGO_CUSTOM
+            and not cleaned.get('qr_logo_image')
+        ):
             self.add_error(
                 'qr_logo_image',
                 _('Upload the image to use as the QR logo.')
@@ -619,3 +746,31 @@ class AegisSummaryForm(forms.ModelForm):
             cleaned['asset_label'] = str(asset)[:200]
 
         return cleaned
+
+
+class ExternalIssuerQuickForm(forms.ModelForm):
+    """
+    Alta rapida de un emisor externo desde el generador.
+
+    Solo lo que hace falta para poder elegirlo: nombre, slug, tipo y correo.
+    **Nunca la clave**, que se genera en el admin (`ExternalIssuerAdminForm`).
+    Valida con las reglas del modelo, que son las mismas del admin: slug unico,
+    y `clean()` del modelo.
+    """
+
+    class Meta:
+        from apps.project.specific.documents.certificates.models import \
+            ExternalIssuerModel
+
+        model = ExternalIssuerModel
+        fields = ('name', 'slug', 'kind', 'contact_email')
+
+    def __init__(self, *args, **kwargs):
+        super().__init__(*args, **kwargs)
+
+        # Sin tipo se queda en el del modelo (tercero): es lo menos privilegiado.
+        self.fields['kind'].required = False
+
+    def clean_kind(self):
+        return self.cleaned_data.get('kind') or self._meta.model._meta.get_field(
+            'kind').get_default()

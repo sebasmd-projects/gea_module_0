@@ -63,11 +63,29 @@ class CodeOptions:
     custom_text: str = ''
     include_initials_sequence: bool = True
     initials: str = ''
+    #: `None` hereda de `include_initials_sequence` (el comportamiento de
+    #: siempre: las dos juntas o ninguna). Con un valor explicito, las iniciales
+    #: y la secuencia se eligen por separado.
+    include_initials: Optional[bool] = None
+    include_sequence: Optional[bool] = None
     include_document_hash: bool = True
     hash_fragment_length: int = HASH_B64_DEFAULT_LENGTH
     include_date: bool = True
     include_random_code: bool = True
     random_code_length: int = RANDOM_CODE_DEFAULT_LENGTH
+
+
+    @property
+    def uses_initials(self) -> bool:
+        if self.include_initials is None:
+            return self.include_initials_sequence
+        return self.include_initials
+
+    @property
+    def uses_sequence(self) -> bool:
+        if self.include_sequence is None:
+            return self.include_initials_sequence
+        return self.include_sequence
 
 
 @dataclass
@@ -283,12 +301,10 @@ def certify_document(
         include_nit=options.include_nit,
         custom_text=options.custom_text,
         initials=(
-            document.code_initials
-            if options.include_initials_sequence else ''
+            document.code_initials if options.uses_initials else ''
         ),
         sequence=(
-            document.code_sequence
-            if options.include_initials_sequence else ''
+            document.code_sequence if options.uses_sequence else ''
         ),
         hash_fragment=hash_fragment if options.include_document_hash else '',
         issue_date=(

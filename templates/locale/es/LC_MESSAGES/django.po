@@ -4188,6 +4188,81 @@ msgstr "Página"
 msgid "Issued by:"
 msgstr "Emitido por:"
 
+msgid "Add external issuer"
+msgstr "Agregar emisor externo"
+
+msgid "Add issuer"
+msgstr "Agregar emisor"
+
+msgid "Create issuer"
+msgstr "Crear emisor"
+
+msgid "Fix the following before continuing:"
+msgstr "Corrige lo siguiente antes de continuar:"
+
+msgid "Form steps"
+msgstr "Pasos del formulario"
+
+msgid "Load more"
+msgstr "Cargar más"
+
+msgid "Name or username"
+msgstr "Nombre o usuario"
+
+msgid "No users match."
+msgstr "Ningún usuario coincide."
+
+msgid "Nobody selected yet."
+msgstr "Todavía no hay nadie seleccionado."
+
+msgid "Positions on the document"
+msgstr "Posiciones sobre el documento"
+
+msgid "Search results"
+msgstr "Resultados de la búsqueda"
+
+msgid "Search users"
+msgstr "Buscar usuarios"
+
+msgid "Searching…"
+msgstr "Buscando…"
+
+msgid "Selected"
+msgstr "Seleccionados"
+
+msgid "Selected users"
+msgstr "Usuarios seleccionados"
+
+msgid "The issuer could not be created. Check your connection and try again."
+msgstr "No se pudo crear el emisor. Revisa tu conexión e inténtalo de nuevo."
+
+msgid "The key is generated afterwards, from the admin. Until then this issuer cannot use the API."
+msgstr "La clave se genera después, desde el admin. Hasta entonces este emisor no puede usar la API."
+
+msgid "The selected segments form the composed text, joined in this order:"
+msgstr "Los segmentos elegidos forman el texto compuesto, unidos en este orden:"
+
+msgid "The users could not be loaded."
+msgstr "No se pudieron cargar los usuarios."
+
+msgid "Visible text"
+msgstr "Texto visible"
+
+msgid "completed"
+msgstr "completado"
+
+msgid "current step"
+msgstr "paso actual"
+
+msgid "initials"
+msgstr "iniciales"
+
+msgid "not started"
+msgstr "sin empezar"
+
+msgid "sequence"
+msgstr "secuencia"
+
 #~ msgid "Drag a box to move it; the offsets update as you go."
 #~ msgstr ""
 #~ "Arrastre un resumen para moverla; los desplazamientos se actualizan sobre "

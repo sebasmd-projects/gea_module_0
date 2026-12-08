@@ -107,11 +107,28 @@ class CodeGeneratorView(InternalToolAccessMixin, FormView):
         # sentido certificando (coloca codigos sobre un PDF). Sin archivo ni
         # codigo todavia, se arranca con una muestra; `code_generator_live_
         # preview.js` la sustituye por lo que se va configurando.
-        preview_symbols_sample = sample_symbols()
+        preview_symbols_sample = sample_symbols(barcode_text=False)
         context['barcode_preview_src'] = preview_symbols_sample['BARCODE']['src']
         context['qr_preview_src'] = preview_symbols_sample['QR']['src']
         context['company_nit'] = COMPANY_NIT
         context['sequence_pad'] = SEQUENCE_PAD
+
+        # El paso donde abrir el formulario cuando el servidor fallo por algo
+        # que no es de un campo (ver `_error_step`). Vacio: el JS abre el
+        # primer paso que tenga un error de campo.
+        context['error_step'] = getattr(self, 'error_step', '')
+
+        # «+ Agregar emisor» solo se ofrece a quien el endpoint dejaria usarlo:
+        # el boton no es el control --el endpoint responde 404 a los demas--,
+        # pero ofrecer lo que va a fallar es una pista inutil.
+        context['can_add_issuer'] = self._can_add_issuer()
+
+        # Import dentro de la funcion: `certificates` y `code_gen` se
+        # importan mutuamente y cada lado lo hace aqui, no en el encabezado.
+        from apps.project.specific.documents.certificates.models import \
+            ExternalIssuerKindChoices
+
+        context['issuer_kind_choices'] = ExternalIssuerKindChoices.choices
 
         return context
 
@@ -121,6 +138,7 @@ class CodeGeneratorView(InternalToolAccessMixin, FormView):
         try:
             registration = self._generate(form, data)
         except (ValidationError, CertificationError) as error:
+            self.error_step = self._error_step(error, data)
             messages.error(self.request, self._error_text(error))
             return self.form_invalid(form)
         except Exception:
@@ -135,6 +153,44 @@ class CodeGeneratorView(InternalToolAccessMixin, FormView):
         # modo que se puede volver a el, compartirlo o recargar la pagina sin
         # emitir un codigo nuevo ni volver a certificar.
         return redirect('code_gen:code_detail', pk=registration.pk)
+
+    def _can_add_issuer(self) -> bool:
+        from apps.project.specific.documents.certificates.models import \
+            ExternalIssuerModel
+
+        user = self.request.user
+
+        return bool(
+            is_operator(user)
+            and user.has_perm(
+                '%s.add_%s' % (
+                    ExternalIssuerModel._meta.app_label,
+                    ExternalIssuerModel._meta.model_name,
+                )
+            )
+        )
+
+    @staticmethod
+    def _error_step(error, data) -> str:
+        """
+        En que paso del formulario se explica un fallo que no es de un campo.
+
+        Un fallo de certificacion es del paso de certificacion; un texto
+        propio de barras que no se puede imprimir, de los simbolos; y lo demas
+        --el codigo compuesto sin segmentos, o que no cabe en un Code128-- de
+        los segmentos.
+        """
+        if isinstance(error, CertificationError):
+            return 'certification'
+
+        if (
+            data.get('generate_barcode')
+            and data.get('barcode_content') == BARCODE_CONTENT_CUSTOM
+            and not data.get('certify_document')
+        ):
+            return 'symbols'
+
+        return 'segments'
 
     @staticmethod
     def _error_text(error) -> str:
@@ -156,8 +212,12 @@ class CodeGeneratorView(InternalToolAccessMixin, FormView):
 
         options = CodeOptions(
             include_nit=data.get('include_nit', False),
-            custom_text=data.get('custom_text_input') or '',
-            include_initials_sequence=data.get('include_initials_sequence', False),
+            # Las iniciales y la secuencia se eligen por separado. Sin
+            # `include_initials_sequence`: el formulario ya no lo tiene, y
+            # el que sigue valiendo para la API externa y los resumenes es el
+            # de `CodeOptions`, que equivale a las dos marcadas.
+            include_initials=bool(data.get('include_initials')),
+            include_sequence=bool(data.get('include_sequence')),
             initials=(
                 data.get('initials')
                 or derive_initials(data.get('reference', ''))
@@ -187,7 +247,7 @@ class CodeGeneratorView(InternalToolAccessMixin, FormView):
         ellos, y exigirlos ahi era obligar a rellenar una tarjeta entera que
         no pintaba nada en lo que se iba a producir.
         """
-        sequence = next_sequence() if options.include_initials_sequence else ''
+        sequence = next_sequence() if options.uses_sequence else ''
         random_code = (
             generate_random_code(options.random_code_length)
             if options.include_random_code else ''
@@ -200,7 +260,7 @@ class CodeGeneratorView(InternalToolAccessMixin, FormView):
         code_payload = build_code_payload(
             include_nit=options.include_nit,
             custom_text=options.custom_text,
-            initials=options.initials if options.include_initials_sequence else '',
+            initials=options.initials if options.uses_initials else '',
             sequence=sequence,
             hash_fragment=hash_fragment,
             issue_date=timezone.localdate() if options.include_date else None,
@@ -241,7 +301,6 @@ class CodeGeneratorView(InternalToolAccessMixin, FormView):
         return CodeRegistrationModel.objects.create(
             reference=data.get('reference', ''),
             description=data.get('description') or '',
-            custom_text_input=data.get('custom_text_input') or '',
             code_information=barcode_payload or code_payload,
             initials=options.initials,
             sequence=sequence,
@@ -260,9 +319,14 @@ class CodeGeneratorView(InternalToolAccessMixin, FormView):
         from apps.project.specific.documents.certificates.models import \
             DocumentVerificationModel
 
+        issuer = data.get('external_issuer')
+
         document = DocumentVerificationModel(
             document_title=data.get('document_title') or data.get('reference'),
             certificate_type=data.get('certificate_type'),
+            # El slug, no la fila: asi lo guarda el modelo y asi lo busca la
+            # pagina publica para escribir "Emitido por".
+            external_issuer=issuer.slug if issuer else None,
             stamp_layout=data.get('stamp_layout'),
             issued_at=data.get('issued_at') or timezone.localdate(),
             expires_at=data.get('expires_at'),
