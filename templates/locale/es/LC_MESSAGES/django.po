@@ -4240,3 +4240,22 @@ msgid ""
 msgstr ""
 "Es la disposición predeterminada: los documentos sin disposición usarán las "
 "posiciones por defecto hasta que marques otra como predeterminada."
+
+#: templates/dashboard/pages/certificates/documents/aegis_documents/summary_anchor.html
+msgctxt "bitcoin"
+msgid "Block"
+msgstr "Bloque"
+
+#: templates/dashboard/pages/documents/code_gen/summary_list.html
+#: templates/dashboard/pages/documents/code_gen/code_history.html
+msgctxt "aegis summary"
+msgid "Group"
+msgstr "Agrupar"
+
+#: templates/dashboard/pages/documents/code_gen/summary_list.html
+msgid "Anchoring and blockchain"
+msgstr "Anclaje y blockchain"
+
+#: templates/dashboard/pages/documents/code_gen/summary_list.html
+msgid "View summary"
+msgstr "Ver resumen"
