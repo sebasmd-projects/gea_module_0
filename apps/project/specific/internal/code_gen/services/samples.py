@@ -18,6 +18,7 @@ de la que salen las URL permanentes -- nunca el host de la peticion.
 
 import logging
 from io import BytesIO
+from typing import Optional
 
 from django.utils.translation import gettext_lazy as _
 from PIL import Image
@@ -127,16 +128,20 @@ def _symbol(png_bytes: bytes, *, payload: str, note='') -> dict:
     }
 
 
-def qr_sample(payload: str = '') -> dict:
+def qr_sample(payload: str = '', logo: Optional[dict] = None) -> dict:
     """
     QR de ejemplo. Sin argumento apunta a la base publica de la plataforma.
+
+    ``logo`` son los argumentos de logo de ``render_qr_png`` (lo que devuelve
+    ``resolve_qr_logo``): sin ellos, el logo de GEA. Asi la vista previa dibuja
+    el logo que se va a imprimir y no siempre el de GEA.
     """
     from .certification import public_base_url
 
     payload = payload or public_base_url()
 
     return _symbol(
-        render_qr_png(payload, transparent=True),
+        render_qr_png(payload, transparent=True, **(logo or {})),
         payload=payload,
         note=_('Sample QR pointing to the platform.'),
     )
@@ -189,10 +194,13 @@ def sample_symbols(
     barcode_payload: str = '',
     qr_payload: str = '',
     anchor_payload: str = '',
-    barcode_text: bool = True
+    barcode_text: bool = True,
+    qr_logo: Optional[dict] = None
 ) -> dict:
     """
     Un simbolo por tipo de codigo, con lo real cuando lo hay.
+
+    ``qr_logo`` (argumentos de ``resolve_qr_logo``) es el logo del QR propio.
 
     Las claves coinciden con ``CodeKindChoices`` para que el JS elija sin
     traducir nada.
@@ -206,7 +214,7 @@ def sample_symbols(
 
     return {
         # Las claves son los valores de CodeKindChoices, no sus nombres.
-        'QR': qr_sample(qr_payload),
+        'QR': qr_sample(qr_payload, qr_logo),
         'BARCODE': code,
         # Sin carga propia del anclaje se cae a la del QR, y de ahi a la
         # muestra: es mejor un QR parecido que ninguno.

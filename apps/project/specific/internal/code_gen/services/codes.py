@@ -201,15 +201,41 @@ def short_file_name(filename: str, max_length: int = SHORT_FILE_NAME_MAX) -> str
     return cleaned.strip('-')[:max_length].strip('-')
 
 
+def normalize_title(value: str) -> str:
+    """
+    La referencia y el titulo se guardan asi: sin espacios en los extremos, con
+    los repetidos colapsados en uno y en MAYUSCULAS.
+
+    El servidor es la fuente de verdad (`CodeGeneratorForm.clean_reference` y
+    `clean_document_title`); `code_generator_normalize.js` lo refleja para que
+    lo que se ve al escribir y en las vistas previas sea exactamente lo que se
+    va a guardar. Si cambias una, cambia la otra: lo comprueba una prueba que
+    ejecuta el JS con `node` y compara.
+    """
+    return ' '.join(str(value or '').split()).upper()
+
+
 def default_document_title(reference: str, filename: str) -> str:
     """
     Titulo del documento cuando el operador no escribe ninguno:
-    `referencia-<nombre-corto-del-archivo>`.
+    `REFERENCIA-<NOMBRE-CORTO-DEL-ARCHIVO>`, en mayusculas como todo titulo.
     """
-    reference = (reference or '').strip()
+    reference = normalize_title(reference)
     short = short_file_name(filename)
     title = '-'.join(part for part in (reference, short) if part)
-    return title[:200]
+    return normalize_title(title)[:200]
+
+
+def add_one_year(day: date) -> date:
+    """
+    La fecha un anio despues. El 29 de febrero cae en el 28: es el ultimo dia
+    de febrero del anio siguiente, que es lo que significa «un anio despues»
+    de un fin de mes (y lo que hace `code_generator_dates.js`).
+    """
+    try:
+        return day.replace(year=day.year + 1)
+    except ValueError:
+        return day.replace(year=day.year + 1, day=28)
 
 
 def build_code_payload(

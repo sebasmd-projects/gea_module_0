@@ -11,7 +11,8 @@ from .constants import (CERTIFIABLE_EXTENSIONS, HASH_B64_DEFAULT_LENGTH,
                         MAX_UPLOAD_BYTES, RANDOM_CODE_DEFAULT_LENGTH,
                         RANDOM_CODE_MAX_LENGTH, RANDOM_CODE_MIN_LENGTH)
 from .models import QRLogoModeChoices, StampLayoutModel, StampPlacementModel
-from .services.codes import default_document_title
+from .services.codes import (add_one_year, default_document_title,
+                             normalize_title)
 
 
 QR_CONTENT_VERIFICATION = 'VERIFICATION'
@@ -45,11 +46,18 @@ QR_LOGO_DEFAULT = QRLogoModeChoices.DEFAULT
 QR_LOGO_NONE = QRLogoModeChoices.NONE
 QR_LOGO_CUSTOM = QRLogoModeChoices.CUSTOM
 
+#: Solo existe en el formulario, no en el modelo: «el logo institucional del
+#: emisor» se guarda como la imagen que es (`CUSTOM`, apuntando al mismo
+#: fichero del emisor), porque lo que hace falta para volver a dibujar el QR
+#: es la imagen, no de quien era.
+QR_LOGO_ISSUER = 'ISSUER'
+
 #: Los tres modos del logo del QR, en el orden en que se ofrecen. Se escriben
 #: aqui y no se toman de `QRLogoModeChoices.choices` porque la pantalla es de
 #: botones de radio y las etiquetas del modelo estan redactadas para un
 #: desplegable.
 QR_LOGO_CHOICES = (
+    (QR_LOGO_ISSUER, _('Issuer institutional logo')),
     (QR_LOGO_CUSTOM, _('Custom image')),
     (QR_LOGO_DEFAULT, _('GEA institutional logo')),
     (QR_LOGO_NONE, _('No logo')),
@@ -134,6 +142,10 @@ class CodeGeneratorForm(forms.Form):
     include_sequence = forms.BooleanField(
         label=_('Automatic sequence'),
         required=False,
+        # Por defecto se elige uno de los dos identificadores de plataforma
+        # --secuencia o aleatorio--, y la secuencia es el que lleva el formato
+        # de siempre (`ASE_00000042`).
+        initial=True,
         help_text=_(
             'Non-consecutive and non-repeating sequence, reserved by the '
             'platform.'
@@ -168,17 +180,23 @@ class CodeGeneratorForm(forms.Form):
         required=False,
     )
 
-    #: El hash y el codigo aleatorio hacen lo mismo: volver unico el codigo.
-    #: Con fecha y NIT, llevar los dos lo deja demasiado largo para un
-    #: Code128 legible, asi que por defecto son excluyentes y hay que decir
-    #: expresamente que se quieren los dos. La regla vive en `clean()`: una
-    #: que solo estuviera en el JS no seria una regla.
+    #: Los identificadores unicos son tres: la secuencia automatica y el codigo
+    #: aleatorio (los dos de la plataforma, redundantes entre si) y el hash del
+    #: documento. Por defecto se elige **uno** de los dos de plataforma, y al
+    #: certificar el hash se suma: «hash + (secuencia o aleatorio)». Llevar la
+    #: secuencia *y* el aleatorio --los tres a la vez-- exige esta casilla. La
+    #: regla vive en `clean()`: una que solo estuviera en el JS no seria una
+    #: regla. El nombre del campo es el de antes (era «usar el hash y el
+    #: aleatorio a la vez»); no es un modelo, asi que no hay migracion.
     allow_hash_and_random = forms.BooleanField(
-        label=_('Use the hash and the random code at the same time'),
+        label=_('Allow several identifiers'),
         required=False,
         help_text=_(
-            'Both make the code unique, so by default only one is allowed. '
-            'With the date and the NIT as well, the code gets too long.'
+            'By default the code carries one platform identifier (the '
+            'automatic sequence or the random code), plus the document hash '
+            'when certifying. Tick this to use the sequence and the random '
+            'code together; with the date and the NIT as well, the code gets '
+            'too long.'
         )
     )
 
@@ -259,6 +277,16 @@ class CodeGeneratorForm(forms.Form):
         choices=QR_LOGO_CHOICES,
         initial=QRLogoModeChoices.DEFAULT,
         widget=forms.RadioSelect(attrs={'class': 'form-check-input'}),
+    )
+
+    #: Cual de los logos del emisor elegido. Va en un campo oculto que
+    #: `code_generator_logos.js` rellena con las miniaturas; el servidor
+    #: comprueba que sea del emisor elegido (`clean()`), no el JS.
+    qr_logo_issuer_logo = forms.ModelChoiceField(
+        label=_('Issuer logo'),
+        required=False,
+        queryset=None,
+        widget=forms.HiddenInput(),
     )
 
     qr_logo_image = forms.ImageField(
@@ -361,19 +389,33 @@ class CodeGeneratorForm(forms.Form):
         widget=forms.Select(attrs={'class': 'form-select'})
     )
 
+    #: Las etiquetas son las de esta pantalla; el `verbose_name` del modelo
+    #: (`issued_at`, `expires_at`) no se toca: cambiarlo pide una migracion y
+    #: se ve en el admin y en otros sitios. El formato es el ISO a proposito:
+    #: un `<input type="date">` rechaza cualquier otro.
     issued_at = forms.DateField(
-        label=_('Issued at'),
+        label=_('Issue date'),
         required=False,
+        initial=timezone.localdate,
         widget=forms.DateInput(
+            format='%Y-%m-%d',
             attrs={'class': 'form-control', 'type': 'date'}
         )
     )
 
+    #: Un anio despues de la emision, y editable: `code_generator_dates.js`
+    #: lo recalcula mientras nadie lo haya tocado a mano, y el servidor aplica
+    #: la misma regla si llega vacio (`clean()`).
     expires_at = forms.DateField(
-        label=_('Expires at'),
+        label=_('Expiry date'),
         required=False,
+        initial=lambda: add_one_year(timezone.localdate()),
         widget=forms.DateInput(
+            format='%Y-%m-%d',
             attrs={'class': 'form-control', 'type': 'date'}
+        ),
+        help_text=_(
+            'One year after the issue date unless you change it.'
         )
     )
 
@@ -439,6 +481,13 @@ class CodeGeneratorForm(forms.Form):
             .order_by('name')
         )
 
+        from apps.project.specific.documents.certificates.models import \
+            ExternalIssuerLogoModel
+
+        self.fields['qr_logo_issuer_logo'].queryset = (
+            ExternalIssuerLogoModel.objects.filter(is_active=True)
+        )
+
         # Que es y donde se ve: sale impreso en la pagina publica de
         # verificacion, asi que no es una etiqueta interna.
         self.fields['certificate_type'].help_text = _(
@@ -451,6 +500,14 @@ class CodeGeneratorForm(forms.Form):
     # ------------------------------------------------------------------
     # Validacion
     # ------------------------------------------------------------------
+    def clean_reference(self):
+        # El servidor es la fuente de verdad de la normalizacion; el JS la
+        # refleja (`code_generator_normalize.js`).
+        return normalize_title(self.cleaned_data.get('reference'))
+
+    def clean_document_title(self):
+        return normalize_title(self.cleaned_data.get('document_title'))
+
     def clean_source_file(self):
         uploaded = self.cleaned_data.get('source_file')
 
@@ -505,18 +562,31 @@ class CodeGeneratorForm(forms.Form):
             if not cleaned.get('issued_at'):
                 cleaned['issued_at'] = timezone.localdate()
 
-        # Excluyentes por defecto: hacen lo mismo (volver unico el codigo).
+        # Un anio despues de la emision, si no se puso otra cosa.
+        issued_at = cleaned.get('issued_at')
+        expires_at = cleaned.get('expires_at')
+
+        if issued_at and not expires_at and 'expires_at' not in self.errors:
+            cleaned['expires_at'] = add_one_year(issued_at)
+        elif issued_at and expires_at and expires_at < issued_at:
+            self.add_error(
+                'expires_at',
+                _('The expiry date cannot be before the issue date.')
+            )
+
+        # Los dos identificadores de la plataforma son redundantes entre si:
+        # uno solo salvo que se pida expresamente. El hash del documento es
+        # aparte, y se suma a uno de ellos.
         if (
-            cleaned.get('include_document_hash')
+            cleaned.get('include_sequence')
             and cleaned.get('include_random_code')
             and not cleaned.get('allow_hash_and_random')
         ):
             self.add_error(
                 'include_random_code',
                 _(
-                    'The document hash and the random code do the same job: '
-                    'choose one, or tick "Use the hash and the random code at '
-                    'the same time".'
+                    'The automatic sequence and the random code do the same '
+                    'job: choose one, or tick "Allow several identifiers".'
                 )
             )
 
@@ -583,6 +653,9 @@ class CodeGeneratorForm(forms.Form):
 
         qr_logo_mode = cleaned.get('qr_logo_mode') or QR_LOGO_DEFAULT
 
+        if qr_logo_mode == QR_LOGO_ISSUER:
+            self._clean_issuer_logo(cleaned)
+
         if (
             cleaned.get('generate_qr')
             and qr_logo_mode == QR_LOGO_CUSTOM
@@ -594,6 +667,47 @@ class CodeGeneratorForm(forms.Form):
             )
 
         return cleaned
+
+    def _clean_issuer_logo(self, cleaned):
+        """
+        «Logo institucional del emisor»: solo con un emisor elegido, y el logo
+        tiene que ser **de ese emisor**. Sin logo elegido se usa el que
+        resuelve el modelo (el predeterminado o el ultimo subido).
+        """
+        issuer = cleaned.get('external_issuer')
+
+        if (
+            not cleaned.get('certify_document')
+            or cleaned.get('certificate_type') != DOCUMENT_TYPE_GENERIC
+            or not issuer
+        ):
+            self.add_error(
+                'qr_logo_mode',
+                _('The issuer logo needs a generic certified document with an '
+                  'external issuer.')
+            )
+            return
+
+        logo = cleaned.get('qr_logo_issuer_logo')
+
+        if logo is None:
+            logo = issuer.resolved_qr_logo()
+
+            if logo is None:
+                self.add_error(
+                    'qr_logo_issuer_logo',
+                    _('This issuer has no logos yet. Upload one or choose '
+                      'another QR logo.')
+                )
+                return
+        elif logo.issuer_id != issuer.pk:
+            self.add_error(
+                'qr_logo_issuer_logo',
+                _('That logo does not belong to the chosen issuer.')
+            )
+            return
+
+        cleaned['qr_logo_issuer_logo'] = logo
 
 
 class StampLayoutForm(forms.ModelForm):

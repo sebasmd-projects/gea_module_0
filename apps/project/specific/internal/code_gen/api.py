@@ -12,6 +12,7 @@ No hay DRF en el proyecto: son vistas Django normales que hablan JSON.
 import json
 import logging
 
+from django.core.exceptions import ValidationError
 from django.db import transaction
 from django.http import JsonResponse
 from django.shortcuts import get_object_or_404
@@ -788,6 +789,49 @@ def _requested_layout(request, existing):
     return StampLayoutModel.objects.filter(pk=raw, is_active=True).first()
 
 
+def _preview_logo(raw):
+    """
+    Los argumentos de logo de ``render_qr_png`` para el parametro ``logo`` de la
+    vista previa, o un 404 si pide un logo que no existe.
+    """
+    import uuid
+
+    from apps.project.specific.documents.certificates.models import \
+        ExternalIssuerLogoModel
+
+    from .services.render import resolve_qr_logo
+
+    raw = (raw or '').strip().lower()
+
+    if raw in ('', 'gea', 'default'):
+        return None, None
+
+    if raw == 'none':
+        return resolve_qr_logo('NONE'), None
+
+    not_found = JsonResponse(
+        {'detail': str(_('That logo does not exist.'))}, status=404)
+
+    try:
+        pk = uuid.UUID(raw)
+    except ValueError:
+        return None, not_found
+
+    logo = ExternalIssuerLogoModel.objects.filter(
+        pk=pk, is_active=True).first()
+
+    if logo is None or not logo.image:
+        return None, not_found
+
+    try:
+        with logo.image.open('rb') as handle:
+            content = handle.read()
+    except (OSError, ValueError):
+        return None, not_found
+
+    return resolve_qr_logo('CUSTOM', content), None
+
+
 @require_http_methods(['GET'])
 def preview_symbols(request):
     """
@@ -807,6 +851,11 @@ def preview_symbols(request):
             el QR de muestra sigue apuntando a ``PUBLIC_BASE_URL``.
         ``text``       ``0`` dibuja el Code128 sin su texto debajo (lo pinta la
             pagina en HTML). Por defecto lo lleva, como al estampar.
+        ``logo``       el logo del QR: ``gea`` (por defecto), ``none``, o el
+            UUID de un logo de emisor. Lo dibuja el servidor, con el mismo
+            ``render_qr_png`` que usa al certificar, para que lo que se ve sea
+            lo que sale. Una imagen propia sin subir no pasa por aqui: se
+            superpone en el navegador.
     """
     if not _is_internal(request.user):
         return _forbidden()
@@ -820,12 +869,18 @@ def preview_symbols(request):
         request.GET.get('length'), default=BARCODE_SAMPLE_DEFAULT_LENGTH
     )
 
+    qr_logo, logo_error = _preview_logo(request.GET.get('logo'))
+
+    if logo_error:
+        return logo_error
+
     return JsonResponse({
         'symbols': sample_symbols(
             barcode_length=length,
             barcode_payload=(request.GET.get('payload') or '').strip(),
             qr_payload=(request.GET.get('qr_payload') or '').strip(),
             barcode_text=request.GET.get('text') != '0',
+            qr_logo=qr_logo,
         ),
         'length': length,
         'min_length': BARCODE_SAMPLE_MIN_LENGTH,
@@ -956,3 +1011,142 @@ def issuer_create(request):
         },
         status=201
     )
+
+
+# ==========================================================
+# Logos de un emisor
+# ==========================================================
+
+def _issuer_for_logos(request, slug, *, writing):
+    """
+    El emisor cuyos logos se tocan, o 404.
+
+    Leer los logos (para dibujar las miniaturas) lo puede cualquier operador.
+    Escribirlos exige uno de los dos permisos que el producto da por buenos
+    para esto: ``change_externalissuermodel`` (editar el emisor) o
+    ``add_externalissuerlogomodel`` (subir logos). **404, no 403**, igual que
+    ``issuer_create``: un 403 confirmaria que la ruta existe.
+    """
+    from django.http import Http404
+
+    from apps.project.specific.documents.certificates.models import \
+        ExternalIssuerModel
+
+    from .access import is_operator
+
+    user = request.user
+
+    if not is_operator(user):
+        raise Http404
+
+    if writing and not (
+        user.has_perm('certificates.change_externalissuermodel')
+        or user.has_perm('certificates.add_externalissuerlogomodel')
+    ):
+        raise Http404
+
+    issuer = ExternalIssuerModel.objects.filter(
+        slug=slug, is_active=True).first()
+
+    if issuer is None:
+        raise Http404
+
+    return issuer
+
+
+def _logo_payload(logo, resolved=None):
+    return {
+        'id': str(logo.pk),
+        'url': logo.image.url if logo.image else '',
+        'is_default': logo.is_default,
+        # Cual usaria el QR ahora: el predeterminado, o el ultimo subido.
+        'is_selected': bool(resolved and resolved.pk == logo.pk),
+    }
+
+
+def _logos_response(issuer, detail='', status=200, **extra):
+    from apps.project.specific.documents.certificates.models import \
+        MAX_ISSUER_LOGOS
+
+    resolved = issuer.resolved_qr_logo()
+    logos = list(issuer.logos.filter(is_active=True).order_by('created'))
+
+    return JsonResponse(
+        {
+            'detail': detail,
+            'logos': [_logo_payload(logo, resolved) for logo in logos],
+            'selected': str(resolved.pk) if resolved else '',
+            'max': MAX_ISSUER_LOGOS,
+            **extra,
+        },
+        status=status,
+    )
+
+
+@require_http_methods(['GET', 'POST'])
+def issuer_logos(request, slug):
+    """
+    GET: los logos de un emisor. POST (multipart, ``image`` y opcional
+    ``make_default``): sube uno nuevo.
+
+    Valida que sea una imagen de verdad y que no pese mas de lo permitido, que
+    el emisor no pase de ``MAX_ISSUER_LOGOS`` y que no sea la misma imagen que
+    ya tiene (mismo SHA-256: devuelve la existente, sin crear otra fila).
+    """
+    from django import forms as django_forms
+
+    from apps.project.specific.documents.certificates.models import (
+        ExternalIssuerLogoModel, validate_issuer_logo_size)
+
+    writing = request.method == 'POST'
+    issuer = _issuer_for_logos(request, slug, writing=writing)
+
+    if not writing:
+        return _logos_response(issuer)
+
+    # `ImageField` de formularios: abre la imagen con Pillow, asi que un
+    # archivo que solo lleva extension de imagen no pasa.
+    field = django_forms.ImageField()
+
+    try:
+        upload = field.clean(request.FILES.get('image'))
+        validate_issuer_logo_size(upload)
+    except ValidationError as error:
+        return JsonResponse(
+            {
+                'detail': ' '.join(error.messages)
+                or str(_('The logo could not be uploaded.')),
+            },
+            status=400,
+        )
+
+    make_default = request.POST.get('make_default') in ('1', 'true', 'on')
+
+    try:
+        logo, created = ExternalIssuerLogoModel.add_for_issuer(
+            issuer, upload, make_default=make_default)
+    except ValidationError as error:
+        return JsonResponse(
+            {'detail': ' '.join(error.messages)}, status=400)
+
+    return _logos_response(
+        issuer,
+        detail=str(
+            _('Logo uploaded.') if created
+            else _('This issuer already had that same logo.')
+        ),
+        status=201 if created else 200,
+        uploaded=str(logo.pk),
+        created=created,
+    )
+
+
+@require_http_methods(['POST'])
+def issuer_logo_default(request, slug, pk):
+    """Marca un logo como el predeterminado de su emisor (y desmarca el resto)."""
+    issuer = _issuer_for_logos(request, slug, writing=True)
+
+    logo = get_object_or_404(issuer.logos.filter(is_active=True), pk=pk)
+    logo.mark_default()
+
+    return _logos_response(issuer, detail=str(_('Default logo updated.')))

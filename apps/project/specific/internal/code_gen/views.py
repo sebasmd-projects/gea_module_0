@@ -27,8 +27,8 @@ from .constants import (COMPANY_NIT, HASH_B64_DEFAULT_LENGTH,
                         RANDOM_CODE_DEFAULT_LENGTH, SEQUENCE_PAD)
 from .forms import (BARCODE_CONTENT_COMPOSED, BARCODE_CONTENT_CUSTOM,
                     QR_CONTENT_CODE, QR_CONTENT_CUSTOM,
-                    QR_CONTENT_VERIFICATION, QR_LOGO_DEFAULT,
-                    CodeGeneratorForm)
+                    QR_CONTENT_VERIFICATION, QR_LOGO_CUSTOM,
+                    QR_LOGO_DEFAULT, QR_LOGO_ISSUER, CodeGeneratorForm)
 from .forms import (AegisSummaryForm, StampLayoutForm,
                     StampPlacementFormSet)
 from .models import (AnchorChoices, CodeKindChoices, CodeRegistrationModel,
@@ -130,6 +130,32 @@ class CodeGeneratorView(InternalToolAccessMixin, FormView):
 
         context['issuer_kind_choices'] = ExternalIssuerKindChoices.choices
 
+        # Logos del emisor: subir y marcar el predeterminado se ofrece a quien
+        # el endpoint dejaria (404 para el resto; el boton no es el control).
+        from apps.project.specific.documents.certificates.models import \
+            MAX_ISSUER_LOGOS
+
+        context['can_upload_issuer_logo'] = self._can_upload_issuer_logo()
+        context['max_issuer_logos'] = MAX_ISSUER_LOGOS
+
+        # La URL publica de verificacion de un documento que aun no existe: se
+        # enseña con un marcador en lugar de su identificador, que se reserva
+        # al certificar. La base sale de `PUBLIC_BASE_URL`, nunca de la peticion.
+        import uuid
+
+        from django.urls import reverse as url_reverse
+
+        from .services.certification import public_base_url
+
+        marker = uuid.UUID(int=0)
+        context['verification_url_template'] = (
+            public_base_url()
+            + url_reverse(
+                'certificates:detail_document_verification_aegis',
+                kwargs={'pk': marker},
+            ).replace(str(marker), '{id}')
+        )
+
         return context
 
     def form_valid(self, form):
@@ -170,27 +196,32 @@ class CodeGeneratorView(InternalToolAccessMixin, FormView):
             )
         )
 
+    def _can_upload_issuer_logo(self) -> bool:
+        user = self.request.user
+
+        return bool(
+            is_operator(user)
+            and (
+                user.has_perm('certificates.change_externalissuermodel')
+                or user.has_perm('certificates.add_externalissuerlogomodel')
+            )
+        )
+
     @staticmethod
     def _error_step(error, data) -> str:
         """
         En que paso del formulario se explica un fallo que no es de un campo.
 
-        Un fallo de certificacion es del paso de certificacion; un texto
-        propio de barras que no se puede imprimir, de los simbolos; y lo demas
-        --el codigo compuesto sin segmentos, o que no cabe en un Code128-- de
-        los segmentos.
+        Un fallo de certificacion es del paso de informacion (ahi se sube el
+        archivo); lo demas --un texto de barras que no se puede imprimir, el
+        codigo compuesto sin segmentos, o que no cabe en un Code128-- es del
+        paso de codigos.
         """
         if isinstance(error, CertificationError):
-            return 'certification'
+            return 'information'
 
-        if (
-            data.get('generate_barcode')
-            and data.get('barcode_content') == BARCODE_CONTENT_CUSTOM
-            and not data.get('certify_document')
-        ):
-            return 'symbols'
-
-        return 'segments'
+        # Los simbolos y los segmentos son el mismo paso desde que se juntaron.
+        return 'codes'
 
     @staticmethod
     def _error_text(error) -> str:
@@ -347,13 +378,25 @@ class CodeGeneratorView(InternalToolAccessMixin, FormView):
         if data.get('qr_content') == QR_CONTENT_CUSTOM:
             qr_override = data.get('qr_custom_value')
 
+        qr_logo_mode = data.get('qr_logo_mode') or QR_LOGO_DEFAULT
+        qr_logo_image = data.get('qr_logo_image')
+
+        if qr_logo_mode == QR_LOGO_ISSUER:
+            # El logo del emisor es una imagen mas: se registra como tal
+            # (`CUSTOM`) apuntando al mismo fichero --un `FieldFile` ya
+            # guardado no se vuelve a subir--, que es lo que hace falta para
+            # volver a dibujar el QR. El formulario ya comprobo que es suyo.
+            logo = data.get('qr_logo_issuer_logo')
+            qr_logo_mode = QR_LOGO_CUSTOM if logo else QR_LOGO_DEFAULT
+            qr_logo_image = logo.image if logo else None
+
         outcome = run_certification(
             document,
             request=self.request,
             options=options,
             qr_payload=qr_override,
-            qr_logo_mode=data.get('qr_logo_mode') or QR_LOGO_DEFAULT,
-            qr_logo_image=data.get('qr_logo_image'),
+            qr_logo_mode=qr_logo_mode,
+            qr_logo_image=qr_logo_image,
         )
 
         warning = barcode_length_warning(outcome.code_payload)
