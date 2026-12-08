@@ -4,6 +4,7 @@ from .api import (holder_search, issuer_create, layout_create,
                   layout_placements, preview_symbols,
                   summary_anchor, summary_issue, summary_members,
                   summary_seal)
+from .history_api import HistoryDataView
 from .views import (CodeDetailView, CodeGeneratorView, CodeHistoryListView,
                     StampLayoutDeleteView, StampLayoutEditView,
                     StampLayoutListView,
@@ -36,6 +37,12 @@ urlpatterns = [
         "generate/code/history/",
         CodeHistoryListView.as_view(),
         name="code_history"
+    ),
+    # JSON de la lista del historial (DataTables, en el servidor).
+    path(
+        "generate/code/history/data/",
+        HistoryDataView.as_view(),
+        name="code_history_data"
     ),
     path(
         "generate/code/<int:pk>/",

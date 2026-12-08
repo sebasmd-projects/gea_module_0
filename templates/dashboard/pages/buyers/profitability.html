@@ -2,18 +2,6 @@
 
 {% load i18n static custom_filters humanize %}
 
-{% block simple_datatables %}
-  <link href="https://cdn.jsdelivr.net/npm/simple-datatables@7.1.2/dist/style.min.css" rel="stylesheet"
-      integrity="sha384-EzKxrZWmuy0y5NOrpvwCmyNwowzqsUTDm4boWHYpRtRLAoYgzlC1vVyViQaPoRPz" crossorigin="anonymous" referrerpolicy="no-referrer">
-{% endblock %}
-
-{% block simple_datatables_js %}
-  <script src="https://cdn.jsdelivr.net/npm/simple-datatables@7.1.2/dist/umd/simple-datatables.min.js"
-        integrity="sha384-CskkomWnqJzckLkvHOXUS1csEpaXi3ep0TeBTXzgZb8jfBMAkDnpSdUNSv2CKNml"
-        crossorigin="anonymous" referrerpolicy="no-referrer"></script>
-  <script src="{% static 'js/simple-datatable.js' %}"></script>
-{% endblock %}
-
 {% block icons %}
   <link href="https://cdn.jsdelivr.net/npm/bootstrap-icons@1.13.1/font/bootstrap-icons.css" rel="stylesheet"
       integrity="sha384-Bk5cbLkZQ5raZ0+H2/+VbfYx3WpvxvQK4zqXZr7sYODuaX7bKXoSOnipQxkaS8sv" crossorigin="anonymous" referrerpolicy="no-referrer">
@@ -55,23 +43,23 @@
           <div class="card-body">
             <div id="alerts-container"></div>
             {% if offers %}
-              <table id="profitability_po_table">
+              <table id="profitability_po_table" class="table table-hover align-middle w-100" data-datatable aria-label="{% trans 'Profitability PO' %}" {% if request.user.is_staff or request.user.is_superuser %}data-dt-export{% endif %}>
                 <thead>
                   <tr>
-                    <th>ID</th>
-                    <th>
+                    <th scope="col">ID</th>
+                    <th scope="col">
                       {% trans 'Asset' %}
                     </th>
-                    <th>
+                    <th scope="col">
                       {% trans 'Quantity Type - Needed' %}
                     </th>
-                    <th>
+                    <th scope="col">
                       {% trans 'Status' %}
                     </th>
-                    <th>
+                    <th scope="col" data-dt-no-sort>
                       {% trans 'Profitability' %}
                     </th>
-                    <th>
+                    <th scope="col" data-dt-no-sort>
                       {% trans 'Actions' %}
                     </th>
                   </tr>
@@ -119,8 +107,6 @@
                         </div>
                       </td>
                     </tr>
-                  {% empty %}
-
                   {% endfor %}
                 </tbody>
               </table>
@@ -309,20 +295,17 @@
 
 {% block body_custom_js %}
   <script>
-  document.addEventListener('DOMContentLoaded', function () {
-    document.querySelectorAll('.uuid-toggle').forEach(function (btn) {
-      const code = btn.querySelector('.uuid-text');
-      const full = btn.getAttribute('data-full');
-      const shortV = btn.getAttribute('data-short');
-      let expanded = false;
-
-      btn.addEventListener('click', function () {
-        expanded = !expanded;
-        code.textContent = expanded ? full : shortV;
-        btn.setAttribute('aria-label', expanded ? "{{ _('Hide full ID')|default:'Hide full ID' }}"
-          : "{{ _('Show full ID')|default:'Show full ID' }}");
-      });
-    });
+  // Delegacion: DataTables saca del DOM las filas que no estan en la pagina,
+  // asi que un escuchador por boton solo llegaria a las de la primera.
+  document.addEventListener('click', function (e) {
+    const btn = e.target.closest('.uuid-toggle');
+    if (!btn) return;
+    const code = btn.querySelector('.uuid-text');
+    const expanded = btn.getAttribute('data-expanded') === '1';
+    code.textContent = btn.getAttribute(expanded ? 'data-short' : 'data-full');
+    btn.setAttribute('data-expanded', expanded ? '0' : '1');
+    btn.setAttribute('aria-label', expanded ? "{{ _('Show full ID')|default:'Show full ID' }}"
+      : "{{ _('Hide full ID')|default:'Hide full ID' }}");
   });
 </script>
 
@@ -340,3 +323,5 @@ document.addEventListener('DOMContentLoaded', () => {
 </script>
 
 {% endblock %}
+
+{% block datatables %}{% include 'partials/_datatables_assets.html' %}{% endblock datatables %}

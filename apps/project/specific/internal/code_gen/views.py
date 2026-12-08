@@ -18,7 +18,7 @@ from django.views.generic import (CreateView, DetailView, FormView,
 from .access import (can_compose_summaries, can_generate_codes,
                      can_see_internals, can_use_history, can_view_registration,
                      is_operator, visible_registrations)
-from .history import annotate_flat, build_history_tree
+from .history import build_history_tree, search_condition, summary_options, type_choices
 from .services.usb_bundle import NotReadyToExport, build_bundle
 from .services.usb_readiness import export_state
 from .preview import placements_as_data, render_preview_container
@@ -405,13 +405,16 @@ class CodeHistoryListView(HistoryAccessMixin, ListView):
     Cada certificacion registra tambien su codigo, asi que este listado cubre
     igualmente los documentos certificados.
 
-    - **Arbol** (por defecto): cada resumen con los suyos debajo. Lo que se
-      pagina son **ramas, no filas** — un resumen entra entero o no entra:
-      partirlo por el corte lo dejaria repetido arriba en dos paginas con
-      miembros distintos, y un arbol a medias se lee como completo.
-    - **Lista**: una fila por codigo, sin repetir ninguno, diciendo de que
-      resumenes es cada uno. Aqui no hay ramas que partir, asi que la
-      paginacion vuelve a ser la de la base de datos.
+    - **Lista** (por defecto, `?view=list`): una fila por codigo, sin repetir
+      ninguno, diciendo de que resumenes es cada uno. Es una tabla DataTables
+      que pide sus filas a `history_api.HistoryDataView`: el historial crece
+      sin tope y buscar, ordenar y paginar son cosa del servidor. Esta vista
+      solo pinta la carcasa y los filtros.
+    - **Agrupada por resumen** (`?view=tree`): cada resumen con los suyos
+      debajo. Lo que se pagina son **ramas, no filas** — un resumen entra
+      entero o no entra: partirlo por el corte lo dejaria repetido arriba en
+      dos paginas con miembros distintos, y un arbol a medias se lee como
+      completo. Paginacion numerada de Django: un arbol no es una tabla.
 
     Existen los dos porque un certificado puede estar en varios resumenes, y
     entonces «cuantas filas hay» y «cuantos codigos se han emitido» dejan de
@@ -422,14 +425,15 @@ class CodeHistoryListView(HistoryAccessMixin, ListView):
     template_name = 'dashboard/pages/documents/code_gen/code_history.html'
     paginate_by = 25
 
-    #: Valor de `?view=` que pide la lista. Cualquier otra cosa es el arbol,
-    #: que es el modo por defecto: una URL vieja o manipulada cae en el, no en
-    #: un error.
-    FLAT = 'flat'
+    #: `?view=`: la lista (DataTables contra `history_api`) es el modo por
+    #: defecto, y el arbol se pide con `tree`. Cualquier otro valor --una URL
+    #: vieja con `flat`, una manipulada-- cae en la lista, no en un error.
+    TREE = 'tree'
+    LIST = 'list'
 
     @property
     def grouped(self) -> bool:
-        return self.request.GET.get('view') != self.FLAT
+        return self.request.GET.get('view') == self.TREE
 
     def get_registrations(self):
         queryset = (
@@ -447,29 +451,8 @@ class CodeHistoryListView(HistoryAccessMixin, ListView):
         search = (self.request.GET.get('q') or '').strip()
 
         if search:
-            campos = (
-                Q(reference__icontains=search)
-                | Q(code_information__icontains=search)
-                | Q(sequence__icontains=search)
-                | Q(random_code__icontains=search)
-                | Q(source_file_hash__icontains=search)
-                | Q(document__document_title__icontains=search)
-            )
-
-            # Buscar por titular: es como el operador ve «los de esta persona»
-            # sin que haga falta un control aparte. Solo para el operador --a un
-            # titular no le sirve de nada filtrar por si mismo, y ofrecerselo
-            # sugeriria que puede buscar a otros.
-            #
-            # Por usuario, nombre y apellido, nunca por correo: va cifrado con
-            # Fernet y un `icontains` sobre el devuelve cero siempre (es la
-            # misma razon por la que existe `email_hash`).
-            if is_operator(self.request.user):
-                campos |= (
-                    Q(document__holders__username__icontains=search)
-                    | Q(document__holders__first_name__icontains=search)
-                    | Q(document__holders__last_name__icontains=search)
-                )
+            campos = search_condition(
+                search, holders=is_operator(self.request.user))
 
             queryset = queryset.filter(campos)
 
@@ -483,13 +466,13 @@ class CodeHistoryListView(HistoryAccessMixin, ListView):
         return queryset
 
     def get_queryset(self):
-        queryset = self.get_registrations()
-
         if not self.grouped:
-            # En lista no hay nada que agrupar, asi que se devuelve el
-            # QuerySet tal cual y pagina la base de datos: veinticinco filas
-            # por peticion, como toda la vida.
-            return queryset
+            # La lista no sale de esta vista: la pinta DataTables contra
+            # `history_api.HistoryDataView`, que es la que recorta, busca,
+            # ordena y pagina. Aqui solo va la carcasa de la tabla.
+            return CodeRegistrationModel.objects.none()
+
+        queryset = self.get_registrations()
 
         registrations = list(queryset)
 
@@ -505,7 +488,8 @@ class CodeHistoryListView(HistoryAccessMixin, ListView):
         context = super().get_context_data(**kwargs)
         context['search'] = self.request.GET.get('q', '')
         context['grouped'] = self.grouped
-        context['flat_value'] = self.FLAT
+        context['tree_value'] = self.TREE
+        context['list_value'] = self.LIST
 
         # Lo que la plantilla puede enseñar. Sale de `access.py` y no de
         # `user.is_staff` escrito en la plantilla: con la regla en un solo
@@ -533,10 +517,9 @@ class CodeHistoryListView(HistoryAccessMixin, ListView):
             context['nodes'] = nodes
             context['code_count'] = getattr(self, 'code_count', 0)
         else:
-            # Sobre la pagina ya cortada: dos consultas para veinticinco
-            # filas, no para el historial entero.
-            context['rows'] = annotate_flat(context['object_list'])
-            context['code_count'] = context['paginator'].count
+            context['filter_types'] = type_choices()
+            context['filter_summaries'] = summary_options(usuario)
+            context['data_url'] = reverse('code_gen:code_history_data')
 
         return context
 

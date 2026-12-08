@@ -318,6 +318,224 @@ msgstr "Error 504"
 msgid "Gateway Timeout"
 msgstr "Tiempo de Espera Agotado del Gateway"
 
+#: apps/common/utils/datatables.py (interface_strings)
+msgid "No records to show"
+msgstr "No hay registros para mostrar"
+
+#: apps/common/utils/datatables.py (interface_strings)
+msgid "Showing _START_ to _END_ of _TOTAL_ records"
+msgstr "Mostrando _START_ a _END_ de _TOTAL_ registros"
+
+#: apps/common/utils/datatables.py (interface_strings)
+msgid "Showing 0 records"
+msgstr "Mostrando 0 registros"
+
+#: apps/common/utils/datatables.py (interface_strings)
+msgid "(filtered from _MAX_ records)"
+msgstr "(filtrado de _MAX_ registros)"
+
+#: apps/common/utils/datatables.py (interface_strings)
+msgid "Show _MENU_"
+msgstr "Mostrar _MENU_"
+
+#: apps/common/utils/datatables.py (interface_strings)
+msgid "No matching records found"
+msgstr "No se encontraron registros coincidentes"
+
+#: apps/common/utils/datatables.py (interface_strings)
+msgid "Search…"
+msgstr "Buscar…"
+
+#: apps/common/utils/datatables.py (interface_strings)
+msgid "First"
+msgstr "Primero"
+
+#: apps/common/utils/datatables.py (interface_strings)
+msgid "Last"
+msgstr "Último"
+
+#: apps/common/utils/datatables.py (interface_strings)
+msgid "Next"
+msgstr "Siguiente"
+
+#: apps/common/utils/datatables.py (interface_strings)
+msgid "Previous"
+msgstr "Anterior"
+
+#: apps/common/utils/datatables.py (interface_strings)
+msgid "Activate to sort"
+msgstr "Activar para ordenar"
+
+#: apps/common/utils/datatables.py (interface_strings)
+msgid "Activate to reverse the order"
+msgstr "Activar para invertir el orden"
+
+#: apps/common/utils/datatables.py (interface_strings)
+msgid "Activate to remove the sorting"
+msgstr "Activar para quitar el orden"
+
+#: apps/common/utils/datatables.py (interface_strings)
+msgid "First page"
+msgstr "Primera página"
+
+#: apps/common/utils/datatables.py (interface_strings)
+msgid "Last page"
+msgstr "Última página"
+
+#: apps/common/utils/datatables.py (interface_strings)
+msgid "Next page"
+msgstr "Página siguiente"
+
+#: apps/common/utils/datatables.py (interface_strings)
+msgid "Previous page"
+msgstr "Página anterior"
+
+#: apps/common/utils/datatables.py (interface_strings)
+msgid "Copy"
+msgstr "Copiar"
+
+#: apps/common/utils/datatables.py (interface_strings)
+msgid "Print"
+msgstr "Imprimir"
+
+#: apps/common/utils/datatables.py (interface_strings)
+msgid "Copied to clipboard"
+msgstr "Copiado al portapapeles"
+
+#: apps/common/utils/datatables.py (interface_strings)
+#, python-format
+msgid "%d rows copied"
+msgstr "%d filas copiadas"
+
+#: apps/common/utils/datatables.py (interface_strings)
+msgid "1 row copied"
+msgstr "1 fila copiada"
+
+#: apps/common/utils/datatables.py (interface_strings)
+msgid "Advanced search"
+msgstr "Búsqueda avanzada"
+
+#: apps/common/utils/datatables.py (interface_strings)
+#, python-format
+msgid "Advanced search (%d)"
+msgstr "Búsqueda avanzada (%d)"
+
+#: apps/common/utils/datatables.py (interface_strings)
+msgid "Add condition"
+msgstr "Añadir condición"
+
+#: apps/common/utils/datatables.py (interface_strings)
+msgid "Clear all"
+msgstr "Borrar todo"
+
+#: apps/common/utils/datatables.py (interface_strings)
+msgid "Condition"
+msgstr "Condición"
+
+#: apps/common/utils/datatables.py (interface_strings)
+msgid "Column"
+msgstr "Columna"
+
+#: apps/common/utils/datatables.py (interface_strings)
+msgid "Delete filter"
+msgstr "Eliminar filtro"
+
+#: apps/common/utils/datatables.py (interface_strings)
+msgid "Outdent"
+msgstr "Reducir sangría"
+
+#: apps/common/utils/datatables.py (interface_strings)
+msgid "Indent"
+msgstr "Aumentar sangría"
+
+#: apps/common/utils/datatables.py (interface_strings)
+msgid "And"
+msgstr "Y"
+
+#: apps/common/utils/datatables.py (interface_strings)
+msgid "Or"
+msgstr "O"
+
+#: apps/common/utils/datatables.py (interface_strings)
+msgid "Value"
+msgstr "Valor"
+
+#: apps/common/utils/datatables.py (interface_strings)
+msgid "and"
+msgstr "y"
+
+#: apps/common/utils/datatables.py (interface_strings)
+msgid "Contains"
+msgstr "Contiene"
+
+#: apps/common/utils/datatables.py (interface_strings)
+msgid "Empty"
+msgstr "Vacío"
+
+#: apps/common/utils/datatables.py (interface_strings)
+msgid "Ends with"
+msgstr "Termina con"
+
+#: apps/common/utils/datatables.py (interface_strings)
+msgid "Equals"
+msgstr "Es igual a"
+
+#: apps/common/utils/datatables.py (interface_strings)
+msgid "Not"
+msgstr "No es"
+
+#: apps/common/utils/datatables.py (interface_strings)
+msgid "Does not contain"
+msgstr "No contiene"
+
+#: apps/common/utils/datatables.py (interface_strings)
+msgid "Not empty"
+msgstr "No vacío"
+
+#: apps/common/utils/datatables.py (interface_strings)
+msgid "Does not end with"
+msgstr "No termina con"
+
+#: apps/common/utils/datatables.py (interface_strings)
+msgid "Does not start with"
+msgstr "No empieza con"
+
+#: apps/common/utils/datatables.py (interface_strings)
+msgid "Starts with"
+msgstr "Empieza con"
+
+#: apps/common/utils/datatables.py (interface_strings)
+msgid "Between"
+msgstr "Entre"
+
+#: apps/common/utils/datatables.py (interface_strings)
+msgid "Greater than"
+msgstr "Mayor que"
+
+#: apps/common/utils/datatables.py (interface_strings)
+msgid "Greater than or equal to"
+msgstr "Mayor o igual que"
+
+#: apps/common/utils/datatables.py (interface_strings)
+msgid "Less than"
+msgstr "Menor que"
+
+#: apps/common/utils/datatables.py (interface_strings)
+msgid "Less than or equal to"
+msgstr "Menor o igual que"
+
+#: apps/common/utils/datatables.py (interface_strings)
+msgid "Not between"
+msgstr "No entre"
+
+#: apps/common/utils/datatables.py (interface_strings)
+msgid "After"
+msgstr "Después de"
+
+#: apps/common/utils/datatables.py (interface_strings)
+msgid "Before"
+msgstr "Antes de"
+
 #~ msgid "Information"
 #~ msgstr "Información"
 

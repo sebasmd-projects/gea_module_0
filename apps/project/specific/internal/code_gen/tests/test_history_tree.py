@@ -259,7 +259,7 @@ class HistoryPageTestCase(TestCase):
     def test_la_pagina_pinta_el_resumen_y_sus_miembros(self):
         self.a_summary_with('Bonos 1872', members=2)
 
-        response = self.client.get(self.url)
+        response = self.client.get(self.url, {'view': 'tree'})
 
         self.assertEqual(response.status_code, 200)
         self.assertContains(response, 'Bonos 1872')
@@ -294,7 +294,7 @@ class HistoryPageTestCase(TestCase):
             reference='COMPARTIDO', document=document
         )
 
-        response = self.client.get(self.url)
+        response = self.client.get(self.url, {'view': 'tree'})
 
         self.assertEqual(response.context['code_count'], 1)
         self.assertEqual(len(response.context['nodes']), 2, 'sale en los dos')
@@ -313,12 +313,12 @@ class HistoryPageTestCase(TestCase):
         for number in range(30):
             CodeRegistrationModel.objects.create(reference=f'SUELTO-{number}')
 
-        first_page = self.client.get(self.url)
+        first_page = self.client.get(self.url, {'view': 'tree'})
         nodes = first_page.context['nodes']
 
         self.assertEqual(len(nodes), 25, 'veinticinco ramas, no veinticinco filas')
 
-        second_page = self.client.get(self.url, {'page': 2})
+        second_page = self.client.get(self.url, {'view': 'tree', 'page': 2})
         every = list(nodes) + list(second_page.context['nodes'])
         summaries = [node for node in every if node.is_summary]
 
@@ -330,20 +330,20 @@ class HistoryPageTestCase(TestCase):
         self.a_summary_with('Bonos 1872', members=2)
         CodeRegistrationModel.objects.create(reference='NADA QUE VER')
 
-        response = self.client.get(self.url, {'q': 'Bonos'})
+        response = self.client.get(self.url, {'view': 'tree', 'q': 'Bonos'})
 
         self.assertEqual(response.context['code_count'], 2)
         self.assertNotContains(response, 'NADA QUE VER')
 
 
-class FlatViewTestCase(TestCase):
+class ViewModeTestCase(TestCase):
     """
-    El otro modo: una fila por codigo, sin repetir ninguno.
+    Los dos modos de la pagina: la lista (DataTables, por defecto) y el arbol.
 
-    El arbol repite a proposito el certificado que esta en dos resumenes, asi
-    que sus filas dejan de ser los codigos emitidos. Para cuadrar una cuenta
-    hace falta la lista de siempre — y para no perder la relacion al dejar de
-    agrupar, cada fila dice a que resumenes pertenece.
+    Las filas de la lista no salen de esta vista sino de `history_api`
+    (`test_history_api.py`); aqui solo se comprueba que la pagina elige bien
+    el modo, que la pestaña activa vive en la URL y que el arbol sigue
+    paginando con numeros.
     """
 
     def setUp(self):
@@ -354,147 +354,62 @@ class FlatViewTestCase(TestCase):
         self.client.force_login(self.staff)
         self.url = reverse('code_gen:code_history')
 
-    def a_document(self, title, h):
-        return DocumentVerificationModel.objects.create(
-            document_title=title,
-            issued_at=date(2026, 1, 15),
-            certification_status=CertificationStatusChoices.CERTIFIED,
-            document_hash=h * 64,
-        )
-
-    def shared_document(self):
-        """Un certificado en dos resumenes: el caso que separa los dos modos."""
-        first = AegisSummaryModel.objects.create(title='Resumen X')
-        second = AegisSummaryModel.objects.create(title='Resumen Y')
-
-        document = self.a_document('Compartido', 'c')
-
-        AegisSummaryDocumentModel.objects.create(
-            summary=first, document=document, code='AEGIS-1'
-        )
-        AegisSummaryDocumentModel.objects.create(
-            summary=second, document=document, code='AEGIS-4'
-        )
-
-        CodeRegistrationModel.objects.create(
-            reference='COMPARTIDO', document=document
-        )
-
-        return first, second
-
-    def test_el_arbol_es_el_modo_por_defecto(self):
-        self.shared_document()
-
+    def test_la_lista_es_el_modo_por_defecto(self):
         response = self.client.get(self.url)
+
+        self.assertFalse(response.context['grouped'])
+        self.assertNotIn('nodes', response.context)
+        self.assertContains(response, 'data-dt-ajax=')
+
+    def test_view_tree_pide_el_arbol(self):
+        response = self.client.get(self.url, {'view': 'tree'})
 
         self.assertTrue(response.context['grouped'])
         self.assertIn('nodes', response.context)
+        self.assertNotContains(response, 'data-dt-ajax=')
 
-    def test_un_valor_desconocido_cae_en_el_arbol(self):
-        """Una URL vieja o manipulada no puede acabar en un error."""
-        self.shared_document()
+    def test_un_valor_desconocido_o_viejo_cae_en_la_lista(self):
+        """Una URL vieja (`flat`) o manipulada no puede acabar en un error."""
+        for value in ('flat', 'loquesea', ''):
+            with self.subTest(view=value):
+                response = self.client.get(self.url, {'view': value})
 
-        response = self.client.get(self.url, {'view': 'loquesea'})
+                self.assertEqual(response.status_code, 200)
+                self.assertFalse(response.context['grouped'])
 
-        self.assertEqual(response.status_code, 200)
-        self.assertTrue(response.context['grouped'])
+    def test_la_pestana_activa_se_marca_y_vive_en_la_url(self):
+        listing = self.client.get(self.url, {'view': 'list'}).content.decode()
+        tree = self.client.get(self.url, {'view': 'tree'}).content.decode()
 
-    def test_la_lista_no_repite_el_certificado_compartido(self):
-        self.shared_document()
+        self.assertIn('href="?view=list"', listing)
+        self.assertIn('href="?view=tree"', listing)
+        # La pestaña marcada como la actual es la que toca.
+        self.assertRegex(
+            listing, r'class="nav-link active"\s+aria-current="page"\s+href="\?view=list"')
+        self.assertRegex(
+            tree, r'class="nav-link active"\s+aria-current="page"\s+href="\?view=tree"')
 
-        grouped = self.client.get(self.url)
-        flat = self.client.get(self.url, {'view': 'flat'})
-
-        # En arbol son dos ramas de una fila: dos filas para un solo codigo.
-        self.assertEqual(
-            sum(node.count for node in grouped.context['nodes']), 2
-        )
-
-        # En lista, una fila y una sola.
-        self.assertFalse(flat.context['grouped'])
-        self.assertEqual(len(flat.context['rows']), 1)
-        self.assertEqual(flat.context['code_count'], 1)
-
-    def test_la_lista_dice_de_que_resumenes_es_cada_codigo(self):
-        """Dejar de agrupar no puede ser perder la relacion."""
-        self.shared_document()
-
-        response = self.client.get(self.url, {'view': 'flat'})
-        row = response.context['rows'][0]
-
-        self.assertEqual(
-            sorted(row.labels),
-            ['Resumen X · AEGIS-1', 'Resumen Y · AEGIS-4'],
-        )
-        self.assertContains(response, 'Resumen X · AEGIS-1')
-
-    def test_el_papel_del_resumen_se_distingue_en_la_lista(self):
-        summary = AegisSummaryModel.objects.create(title='Bonos 1872')
-        paper = self.a_document('Resumen AEGIS-6', 'f')
-        summary.summary_document = paper
-        summary.save(update_fields=['summary_document'])
-
-        CodeRegistrationModel.objects.create(
-            reference='RESUMEN', document=paper
-        )
-
-        row = self.client.get(self.url, {'view': 'flat'}).context['rows'][0]
-
-        self.assertTrue(row.is_summary_document)
-        # Lleva su resumen, pero sin codigo de miembro: no es miembro de si
-        # mismo (invariante 15).
-        self.assertEqual(row.labels, ('Bonos 1872',))
-
-    def test_un_codigo_sin_resumen_no_lleva_etiqueta(self):
-        orphan = self.a_document('Certificado sin resumen', 'z')
-        CodeRegistrationModel.objects.create(
-            reference='HUERFANO', document=orphan
-        )
-        CodeRegistrationModel.objects.create(reference='SIN DOCUMENTO')
-
-        rows = self.client.get(self.url, {'view': 'flat'}).context['rows']
-
-        self.assertEqual([row.labels for row in rows], [(), ()])
-
-    def test_la_lista_pagina_en_la_base_de_datos(self):
-        """
-        En lista no hay ramas que partir, asi que no hace falta traerlo todo.
-
-        Es la diferencia de coste entre los dos modos y conviene que este
-        fijada: el arbol carga el historial entero para no cortar una rama, y
-        esta no tiene por que pagarlo.
-        """
+    def test_el_arbol_pagina_con_numeros_y_conserva_vista_y_busqueda(self):
         for number in range(30):
             CodeRegistrationModel.objects.create(reference=f'SUELTO-{number}')
 
-        response = self.client.get(self.url, {'view': 'flat'})
+        response = self.client.get(self.url, {'view': 'tree', 'q': 'SUELTO'})
 
-        self.assertEqual(len(response.context['rows']), 25)
-        self.assertEqual(response.context['code_count'], 30)
-        self.assertEqual(response.context['paginator'].num_pages, 2)
+        self.assertContains(response, 'name="view" value="tree"')
+        self.assertContains(response, 'view=tree&amp;page=2')
+        self.assertNotContains(response, 'Load more')
 
-        # `object_list` es el QuerySet ya cortado, no una lista en memoria.
-        self.assertEqual(len(response.context['object_list']), 25)
+        second = self.client.get(
+            self.url, {'view': 'tree', 'q': 'SUELTO', 'page': 2})
 
-    def test_la_busqueda_y_la_paginacion_conservan_el_modo(self):
-        """
-        Sin esto, buscar desde la lista devolvia al arbol y parecia que el
-        interruptor se hubiera soltado solo.
-        """
-        for number in range(30):
-            CodeRegistrationModel.objects.create(reference=f'SUELTO-{number}')
+        self.assertTrue(second.context['grouped'])
+        self.assertEqual(len(second.context['nodes']), 5)
 
-        response = self.client.get(self.url, {'view': 'flat'})
+    def test_la_lista_no_duplica_la_busqueda_global(self):
+        """La de DataTables es la unica: sin el formulario `q` del arbol."""
+        html = self.client.get(self.url).content.decode()
 
-        self.assertContains(response, 'name="view" value="flat"')
-        self.assertContains(response, 'view=flat&amp;page=2')
-
-        # Y la pagina 2 sigue en lista.
-        second = self.client.get(self.url, {'view': 'flat', 'page': 2})
-
-        self.assertFalse(second.context['grouped'])
-        self.assertEqual(len(second.context['rows']), 5)
-
+        self.assertNotIn('name="q"', html)
 
 class SharedMembersTestCase(TestCase):
     """
