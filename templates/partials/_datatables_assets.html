@@ -1,0 +1,57 @@
+{% load static custom_filters %}
+{% comment %}
+  DataTables 2 y todo lo que necesita, en un solo sitio.
+
+  Se incluye UNA vez, desde el bloque `datatables` de `raw.html`, y solo en las
+  paginas que tienen una `<table data-datatable>`. Una pagina sin tablas no
+  paga ~2,5 MB de pdfmake. Si una pagina lo incluyera dos veces, el
+  inicializador correria dos veces sobre la misma tabla: lo comprueba
+  `apps/common/utils/tests/test_datatables.py`.
+
+  Orden de carga, que no es de gusto:
+    1. jQuery. DataTables 2 aun lo necesita (el build sin jQuery es la 3.x, y
+       el encargo fija la 2.x); aqui se carga UNA vez y las paginas con tabla
+       ya no traen la suya.
+    2. pdfmake y sus fuentes, ANTES que DataTables: el boton PDF busca
+       `window.pdfMake` al registrarse, no al pulsarlo.
+    3. DataTables + Buttons + HTML5 + Print + Responsive + SearchBuilder, en
+       el fichero combinado del constructor de datatables.net (version
+       exacta).
+    4. El inicializador.
+
+  Todo lleva `integrity`: ver el invariante 27 de CLAUDE.md y `test_sri.py`.
+
+  Los textos salen del servidor (`#dt-i18n`), no del fichero de idioma del
+  CDN: un tercero menos, y siguen el idioma que el usuario eligio.
+{% endcomment %}
+<link rel="stylesheet"
+      href="https://cdn.datatables.net/v/bs5/dt-2.3.8/b-3.2.6/b-html5-3.2.6/b-print-3.2.6/r-3.0.8/sb-1.8.4/datatables.min.css"
+      integrity="sha384-yOY8kMQteLtWAytaBCXqcDWxFKq9q7w+K11JFKWRXFWReOqz/++jkrLhqzXxTUTg"
+      crossorigin="anonymous" referrerpolicy="no-referrer">
+<style>
+  {% comment %}
+    `--dt-fit-height` la escribe datatables_init.js: DataTables reescribe el
+    `max-height` en linea en cada dibujado, pero una variable no la toca.
+  {% endcomment %}
+  .dt-scroll-body[data-dt-fit] { max-height: var(--dt-fit-height) !important; }
+  .dt-container :focus-visible { outline: 2px solid #0d6efd; outline-offset: 2px; }
+  .dt-container .dt-buttons { gap: 0; }
+  table[data-datatable] caption { caption-side: top; }
+</style>
+
+{% datatables_i18n as dt_i18n %}
+{{ dt_i18n|json_script:"dt-i18n" }}
+
+<script src="https://ajax.googleapis.com/ajax/libs/jquery/3.7.1/jquery.min.js"
+        integrity="sha384-1H217gwSVyLSIfaLxHbE7dRb3v4mYCKbpQvzx0cegeju1MVsGrX5xXxAvs/HgeFs"
+        crossorigin="anonymous" referrerpolicy="no-referrer"></script>
+<script src="https://cdnjs.cloudflare.com/ajax/libs/pdfmake/0.2.7/pdfmake.min.js"
+        integrity="sha384-VFQrHzqBh5qiJIU0uGU5CIW3+OWpdGGJM9LBnGbuIH2mkICcFZ7lPd/AAtI7SNf7"
+        crossorigin="anonymous" referrerpolicy="no-referrer"></script>
+<script src="https://cdnjs.cloudflare.com/ajax/libs/pdfmake/0.2.7/vfs_fonts.js"
+        integrity="sha384-/RlQG9uf0M2vcTw3CX7fbqgbj/h8wKxw7C3zu9/GxcBPRKOEcESxaxufwRXqzq6n"
+        crossorigin="anonymous" referrerpolicy="no-referrer"></script>
+<script src="https://cdn.datatables.net/v/bs5/dt-2.3.8/b-3.2.6/b-html5-3.2.6/b-print-3.2.6/r-3.0.8/sb-1.8.4/datatables.min.js"
+        integrity="sha384-6YWp/yzN1eKR/ne1ayQI9r5QkPl3q6u/NpIBVdC92mRve7D0EzYj0IbxqMaNmKIY"
+        crossorigin="anonymous" referrerpolicy="no-referrer"></script>
+<script src="{% static 'js/datatables_init.js' %}"></script>

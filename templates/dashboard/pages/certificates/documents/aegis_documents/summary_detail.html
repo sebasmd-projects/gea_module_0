@@ -89,12 +89,12 @@
       <div class="card-header"><strong>{% trans 'Documents in the summary' %}</strong></div>
       <div class="card-body">
         <div class="table-responsive">
-          <table class="table table-sm small align-middle mb-0">
+          <table id="members_table" class="table table-sm small align-middle w-100" data-datatable data-dt-compact aria-label="{% trans 'Documents in the summary' %}">
             <thead>
               <tr>
-                <th>{% trans 'Code' %}</th>
-                <th>{% trans 'Document type' %}</th>
-                <th></th>
+                <th scope="col">{% trans 'Code' %}</th>
+                <th scope="col">{% trans 'Document type' %}</th>
+                <th scope="col" data-dt-no-sort><span class="visually-hidden">{% trans 'Actions' %}</span></th>
               </tr>
             </thead>
             <tbody>
@@ -118,3 +118,5 @@
     </div>
   </div>
 {% endblock main %}
+
+{% block datatables %}{% include 'partials/_datatables_assets.html' %}{% endblock datatables %}

@@ -139,3 +139,10 @@ def messages_as_data(messages):
         }
         for message in messages
     ]
+
+
+@register.simple_tag
+def datatables_i18n():
+    """Diccionario de idioma de DataTables, para `|json_script:"dt-i18n"`."""
+    from ..datatables import interface_strings
+    return interface_strings()
