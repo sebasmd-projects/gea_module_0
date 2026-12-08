@@ -13,6 +13,9 @@
   - Las columnas DEPENDEN del papel y el servidor las declara en el mismo orden
     (`history_api.HistoryDataView`): DataTables ordena por indice. La de
     titulares solo existe para el operador.
+  - `data-priority` es de Responsive: lo que se oculta primero cuando no cabe.
+    Las acciones y la fecha son lo ultimo que se esconde; la descripcion, lo
+    primero (y siempre se lee entera en la fila expandida).
   - Exportar solo para personal interno. Con `serverSide` exporta **la pagina
     que se ve**, no el historial entero.
 {% endcomment %}
@@ -80,18 +83,18 @@
          aria-label="{% trans 'Generated codes' %}">
     <thead>
       <tr>
-        <th scope="col" data-dt-data="code">{% trans 'Code' %}</th>
-        <th scope="col" data-dt-data="reference">{% trans 'Reference' %}</th>
+        <th scope="col" data-dt-data="code" data-priority="3">{% trans 'Code' %}</th>
+        <th scope="col" data-dt-data="reference" data-priority="2">{% trans 'Reference' %}</th>
         <th scope="col" data-dt-data="description">{% trans 'Description' %}</th>
-        <th scope="col" data-dt-data="title">{% trans 'Document title' %}</th>
+        <th scope="col" data-dt-data="title" data-priority="5">{% trans 'Document title' %}</th>
         <th scope="col" data-dt-data="type">{% trans 'Certificate type' %}</th>
         <th scope="col" data-dt-data="issuer">{% trans 'External issuer' %}</th>
         <th scope="col" data-dt-data="summaries" data-dt-no-sort>{% trans 'Summaries' %}</th>
         {% if is_operator %}
           <th scope="col" data-dt-data="holders" data-dt-no-sort>{% trans 'Holders' %}</th>
         {% endif %}
-        <th scope="col" data-dt-data="created">{% trans 'Date' %}</th>
-        <th scope="col" data-dt-data="actions" data-dt-no-sort>{% trans 'Actions' %}</th>
+        <th scope="col" data-dt-data="created" data-priority="2">{% trans 'Date' %}</th>
+        <th scope="col" data-dt-data="actions" data-priority="1" data-dt-no-sort>{% trans 'Actions' %}</th>
       </tr>
     </thead>
     <tbody></tbody>

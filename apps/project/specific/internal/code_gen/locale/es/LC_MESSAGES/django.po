@@ -1403,3 +1403,28 @@ msgid ""
 msgstr ""
 "Era la disposición predeterminada. Marca otra como predeterminada, o los "
 "documentos sin disposición usarán las posiciones por defecto."
+
+msgctxt "history view"
+msgid "List"
+msgstr "Lista"
+
+msgid "Filter the codes"
+msgstr "Filtrar los códigos"
+
+msgid "With a certified document"
+msgstr "Con documento certificado"
+
+msgid "Without a document"
+msgstr "Sin documento"
+
+msgid "From"
+msgstr "Desde"
+
+msgid "To"
+msgstr "Hasta"
+
+msgid "Clear filters"
+msgstr "Quitar filtros"
+
+msgid "Loading the table… If it does not appear, use the \"Grouped by summary\" tab."
+msgstr "Cargando la tabla… Si no aparece, usa la pestaña «Agrupada por resumen»."

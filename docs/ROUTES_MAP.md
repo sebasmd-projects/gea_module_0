@@ -253,7 +253,8 @@ El paso `contact` cambia de formulario según `user_type` (`BuyerContactForm` vs
 | Ruta | Nombre | Vista | Acceso |
 |---|---|---|---|
 | `generate/code/` | `code_gen:code_generate` | `CodeGeneratorView` | `is_staff` o `is_superuser` |
-| `generate/code/history/` | `code_gen:code_history` | `CodeHistoryListView` | `is_staff` o `is_superuser` |
+| `generate/code/history/` | `code_gen:code_history` | `CodeHistoryListView` | operador (`is_staff`/`is_superuser`) o titular (solo lo suyo). `?view=list` (defecto, tabla DataTables) o `?view=tree` (agrupada por resumen, paginación numerada) |
+| `generate/code/history/data/` | `code_gen:code_history_data` | `history_api.HistoryDataView` | los mismos que la página (anónimo → 302 al login). JSON de DataTables en servidor; filtros `type`, `document`, `summary`, `date_from`, `date_to`; el titular solo ve sus códigos (recorte en el queryset) y no recibe la columna `holders` |
 | `generate/code/<int:pk>/` | `code_gen:code_detail` | `CodeDetailView` | `is_staff` o `is_superuser` |
 | `generate/code/holders/` | `code_gen:holder_search` | `api.holder_search` (GET, paginado) | `is_staff` o `is_superuser`; 403 al resto |
 | `generate/code/issuers/` | `code_gen:issuer_create` | `api.issuer_create` (**POST**, alta sin clave) | personal interno **y** `certificates.add_externalissuermodel`; **404** al resto |
@@ -287,7 +288,7 @@ El paso `contact` cambia de formulario según `user_type` (`BuyerContactForm` vs
 two_factor:  login, setup, qr, setup_complete, backup_tokens, profile, disable
 core:        index, health_check, privacy, terms
 utils:       set_language, attack_path
-code_gen:    code_generate, code_history, code_detail, holder_search,
+code_gen:    code_generate, code_history, code_history_data, code_detail, holder_search,
              issuer_create, layout_list, layout_create, layout_edit,
              layout_delete, layout_placements, layout_create_api
 certificates: certificates_landing,

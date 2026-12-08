@@ -45,7 +45,7 @@ def _description(registration):
 
     return format_html(
         '<span class="d-inline-block text-truncate align-bottom" '
-        'style="max-width:20rem" title="{}">{}</span>',
+        'style="max-width:14rem" title="{}">{}</span>',
         text, text,
     )
 
