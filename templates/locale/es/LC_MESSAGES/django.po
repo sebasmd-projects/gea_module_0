@@ -1963,8 +1963,8 @@ msgid "Enter the document details to verify."
 msgstr "Ingrese los detalles del documento a verificar."
 
 #: templates/dashboard/pages/certificates/documents/aegis_documents/certificate_input.html:77
-msgid "The two checks below are not the same."
-msgstr "Las dos comprobaciones de abajo no son la misma."
+msgid "The two checks above are not the same."
+msgstr "Las dos comprobaciones de arriba no son la misma."
 
 #: templates/dashboard/pages/certificates/documents/aegis_documents/certificate_input.html:82
 msgid ""
