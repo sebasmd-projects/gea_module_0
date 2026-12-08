@@ -99,10 +99,12 @@
             {{ document.public_code }}
           </p>
 
-          <p class="mb-1">
-            <strong>{% trans 'Issued at:' %}</strong>
-            {{ document.issued_at|date:'F d, Y' }}
-          </p>
+          {% if document.issued_at %}
+            <p class="mb-1">
+              <strong>{% trans 'Issued at:' %}</strong>
+              {{ document.issued_at|date:'F d, Y' }}
+            </p>
+          {% endif %}
 
           {% if document.expires_at %}
             <p class="mb-3">

@@ -615,8 +615,14 @@ class DocumentVerificationModel(TimeStampedModel):
         null=True
     )
 
+    #: Opcional, como el vencimiento (decision del propietario, 2026-12-08):
+    #: hay documentos que no llevan fecha de emision propia. La fecha que entra
+    #: en el codigo cuando se pide (`include_date`) es otra cosa: si aqui no hay
+    #: nada, es la del dia en que se genera.
     issued_at = models.DateField(
-        _('Issued at')
+        _('Issued at'),
+        blank=True,
+        null=True
     )
 
     expires_at = models.DateField(
