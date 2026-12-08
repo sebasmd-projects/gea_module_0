@@ -8,8 +8,9 @@
  * sobrescribe. El 29 de febrero + 1 anio cae en el 28 (`addOneYear`, de
  * `code_generator_text.js`, espejo de `services.codes.add_one_year`).
  *
- * El servidor aplica la misma regla si el vencimiento llega vacio y hay
- * emision (`CodeGeneratorForm.clean()`): esto solo evita ir y volver.
+ * Las dos fechas son opcionales. Vaciar el vencimiento es decir «no vence»
+ * y cuenta como edicion manual: cambiar luego la emision no lo vuelve a
+ * rellenar, y el servidor tampoco (`CodeGeneratorForm.clean()`).
  */
 (function () {
   'use strict';
@@ -49,35 +50,33 @@
     }
   }
 
-  // Al cargar: un vencimiento que ya es distinto del calculado lo puso una
-  // persona (o el servidor lo devuelve tras un error): se respeta.
-  if (expires.value && issued.value) {
-    setManual(expires.value !== text.addOneYear(issued.value));
+  // Un vencimiento distinto del calculado, o vacio habiendo emision, lo
+  // decidio una persona (o el servidor lo devuelve asi tras un error).
+  function decideManual() {
+    if (!issued.value) {
+      return;
+    }
+    setManual(!expires.value || expires.value !== text.addOneYear(issued.value));
   }
+
+  decideManual();
 
   // Este script solo dispara `change` sobre el vencimiento, nunca `input`: un
   // `input` es siempre de quien lo edita.
   expires.addEventListener('input', function () {
-    // Vaciarlo devuelve el control al calculo; cualquier otro valor distinto
-    // del calculado es manual.
-    setManual(!!expires.value && expires.value !== text.addOneYear(issued.value));
-
-    if (!expires.value) {
-      recompute();
-    }
+    // Vaciarlo es «sin vencimiento»: manual, y no se vuelve a rellenar.
+    // Escribir justo el calculado devuelve el control al calculo.
+    setManual(!expires.value || expires.value !== text.addOneYear(issued.value));
   });
 
   // Tras restaurar un borrador, se vuelve a decidir si el vencimiento es manual.
   document.addEventListener('gea:draft-restored', function () {
-    if (expires.value && issued.value && !isManual()) {
-      setManual(expires.value !== text.addOneYear(issued.value));
+    if (!isManual()) {
+      decideManual();
     }
   });
 
   issued.addEventListener('input', recompute);
   issued.addEventListener('change', recompute);
 
-  if (!expires.value) {
-    recompute();
-  }
 }());

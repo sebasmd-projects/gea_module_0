@@ -362,7 +362,7 @@ class CodeGeneratorView(InternalToolAccessMixin, FormView):
             # pagina publica para escribir "Emitido por".
             external_issuer=issuer.slug if issuer else None,
             stamp_layout=data.get('stamp_layout'),
-            issued_at=data.get('issued_at') or timezone.localdate(),
+            issued_at=data.get('issued_at'),
             expires_at=data.get('expires_at'),
             code_initials=options.initials,
         )

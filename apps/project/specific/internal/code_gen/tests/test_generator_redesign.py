@@ -358,14 +358,46 @@ class TestDates(StepsTestCase):
         self.assertIn('Fecha de emisión', html)
         self.assertIn('Fecha de vencimiento', html)
 
-    def test_an_empty_expiry_is_one_year_after_the_issue(self):
+    def test_an_empty_expiry_means_it_does_not_expire(self):
+        """Vaciar el vencimiento es «no vence»: el servidor no lo rellena."""
         response = self.certify(issued_at='2024-02-29', expires_at='')
 
         self.assertEqual(response.status_code, 302)
 
         document = DocumentVerificationModel.objects.get()
         self.assertEqual(document.issued_at, date(2024, 2, 29))
-        self.assertEqual(document.expires_at, date(2025, 2, 28))
+        self.assertIsNone(document.expires_at)
+        self.assertFalse(document.is_expired)
+
+    def test_both_dates_can_be_left_empty(self):
+        response = self.certify(issued_at='', expires_at='')
+
+        self.assertEqual(response.status_code, 302)
+
+        document = DocumentVerificationModel.objects.get()
+        self.assertIsNone(document.issued_at)
+        self.assertIsNone(document.expires_at)
+
+    def test_an_expiry_without_an_issue_date_is_kept(self):
+        response = self.certify(issued_at='', expires_at='2030-06-15')
+
+        self.assertEqual(response.status_code, 302)
+
+        document = DocumentVerificationModel.objects.get()
+        self.assertIsNone(document.issued_at)
+        self.assertEqual(document.expires_at, date(2030, 6, 15))
+
+    def test_the_public_page_hides_a_missing_issue_date(self):
+        from django.template.loader import render_to_string
+
+        document = DocumentVerificationModel(
+            document_title='Sin fechas', public_code='ABC123')
+        html = render_to_string(
+            'dashboard/pages/certificates/documents/aegis_documents/'
+            'certificate_detail.html', {'document': document})
+
+        self.assertNotIn('Issued at:', html)
+        self.assertNotIn('Expires at:', html)
 
     def test_a_custom_expiry_is_kept(self):
         response = self.certify(

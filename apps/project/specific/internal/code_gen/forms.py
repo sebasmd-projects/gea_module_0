@@ -403,9 +403,10 @@ class CodeGeneratorForm(forms.Form):
         )
     )
 
-    #: Un anio despues de la emision, y editable: `code_generator_dates.js`
-    #: lo recalcula mientras nadie lo haya tocado a mano, y el servidor aplica
-    #: la misma regla si llega vacio (`clean()`).
+    #: Las dos fechas son opcionales. El formulario empieza con hoy y un anio
+    #: despues, y `code_generator_dates.js` recalcula el vencimiento al cambiar
+    #: la emision mientras nadie lo haya tocado a mano. Vaciar un campo es
+    #: decir «sin fecha», y se respeta: el servidor no rellena nada.
     expires_at = forms.DateField(
         label=_('Expiry date'),
         required=False,
@@ -415,7 +416,8 @@ class CodeGeneratorForm(forms.Form):
             attrs={'class': 'form-control', 'type': 'date'}
         ),
         help_text=_(
-            'One year after the issue date unless you change it.'
+            'One year after the issue date unless you change it. '
+            'Leave it empty if it does not expire.'
         )
     )
 
@@ -559,16 +561,12 @@ class CodeGeneratorForm(forms.Form):
                     self.fields['certificate_type'].initial
                 )
 
-            if not cleaned.get('issued_at'):
-                cleaned['issued_at'] = timezone.localdate()
-
-        # Un anio despues de la emision, si no se puso otra cosa.
+        # Las dos fechas son opcionales; solo se comprueba que, si estan las
+        # dos, el vencimiento no sea anterior a la emision.
         issued_at = cleaned.get('issued_at')
         expires_at = cleaned.get('expires_at')
 
-        if issued_at and not expires_at and 'expires_at' not in self.errors:
-            cleaned['expires_at'] = add_one_year(issued_at)
-        elif issued_at and expires_at and expires_at < issued_at:
+        if issued_at and expires_at and expires_at < issued_at:
             self.add_error(
                 'expires_at',
                 _('The expiry date cannot be before the issue date.')
